@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SidebySide — Social Habit Accountability</title>
+  <meta name="theme-color" content="#ea580c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SidebySide" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.jpeg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #fafafa;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .toast-enter {
+      animation: slideIn 0.25s ease-out forwards;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 60;
+      animation: confettiFall 2.2s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Header -->
+  <header id="app-header" class="hidden sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 py-3">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-orange-600 text-white font-bold flex items-center justify-center shadow-sm">Sb</div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight text-base">SidebySide</h1>
+          <p id="header-mode-label" class="text-[11px] text-slate-500">Cloud Sync</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-2">
+        <button id="nav-feed" class="px-3 py-1.5 rounded-xl text-sm font-semibold bg-orange-50 text-orange-700">Feed</button>
+        <button id="nav-profile" class="px-3 py-1.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Profile</button>
+        <button id="btn-signout" class="px-3 py-1.5 rounded-xl text-sm font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50">Sign Out</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Email Verification Banner (#4) -->
+  <div id="verify-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+      <span>Please verify your email address to unlock all features.</span>
+      <div class="flex items-center gap-2">
+        <button id="btn-resend-verify" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">Resend Email</button>
+        <button id="btn-refresh-verify" class="px-3 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-semibold transition">I Verified It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+
+    <!-- ONBOARDING / AUTH VIEW -->
+    <section id="view-auth" class="max-w-md mx-auto py-8 px-2 sm:px-0">
+      <div class="text-center mb-8">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-orange-600 text-white text-2xl font-extrabold flex items-center justify-center shadow-md mb-4">Sb</div>
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">Build habits SidebySide with friends.</h1>
+        <p class="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed">
+          Create your profile, set custom schedules, track daily streaks, and cheer each other on in a shared accountability feed.
+        </p>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-5">
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-2xl">
+          <button id="tab-signin" class="py-2 rounded-xl text-sm font-semibold bg-white text-slate-900 shadow-sm transition">Sign In</button>
+          <button id="tab-signup" class="py-2 rounded-xl text-sm font-semibold text-slate-500 transition">Create Account</button>
+        </div>
+
+        <form id="auth-form" class="space-y-4">
+          <div id="signup-name-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Display Name</label>
+            <input id="auth-name" type="text" placeholder="e.g. Alex" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+            <input id="auth-email" type="email" required placeholder="you@example.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="At least 6 characters" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+
+          <div id="auth-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-3"></div>
+
+          <button id="auth-submit" type="submit" class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm shadow-sm transition">
+            Sign In
+          </button>
+        </form>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="mx-3 text-xs text-slate-400">or</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button id="btn-local-mode" type="button" class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition">
+          Keep it local (Offline Mode)
+        </button>
+      </div>
+    </section>
+
+    <!-- FEED VIEW -->
+    <section id="view-feed" class="hidden grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Sidebar: Today's Habits -->
+      <aside class="md:col-span-1 space-y-4">
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-slate-900">Today's Habits</h2>
+            <button id="btn-export-ics" class="text-xs font-semibold text-orange-600 hover:underline">Export .ics</button>
+          </div>
+          <div id="freeze-tokens-bar" class="mb-3 flex items-center justify-between bg-sky-50 border border-sky-200 rounded-2xl px-3 py-2 text-xs text-sky-900">
+            <span class="font-semibold">🧊 Freeze Tokens</span>
+            <span id="freeze-tokens-count" class="font-bold">0 / 2</span>
+          </div>
+          <div id="habits-list" class="space-y-2.5"></div>
+          <button id="btn-quick-add-habit" class="mt-4 w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            + Manage Habits
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Feed -->
+      <div class="md:col-span-2 space-y-5">
+        <!-- Weekly Mini-Recap Card -->
+        <div id="weekly-recap-card" class="bg-gradient-to-r from-orange-500 to-amber-500 rounded-3xl p-5 text-white shadow-sm">
+          <h2 class="text-sm font-bold uppercase tracking-wide opacity-90 mb-3">This Week's Recap</h2>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+              <p id="recap-checkins" class="text-2xl font-extrabold">0</p>
+              <p class="text-[11px] opacity-90">Check-ins</p>
+            </div>
+            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+              <p id="recap-streak" class="text-2xl font-extrabold">0 🔥</p>
+              <p class="text-[11px] opacity-90">Best Streak</p>
+            </div>
+            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+              <p id="recap-cheerleader" class="text-sm font-bold truncate pt-1">—</p>
+              <p class="text-[11px] opacity-90">Top Cheer</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Check-in Composer -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="font-bold text-slate-900 mb-3">Share a Check-in</h2>
+          <form id="checkin-form" class="space-y-3">
+            <select id="checkin-habit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="">General Update</option>
+            </select>
+            <!-- Daily Mood / Vibe Check -->
+            <div id="mood-picker" class="flex flex-wrap gap-2">
+              <button type="button" data-mood="🔥 Crushed it" class="px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50">🔥 Crushed it</button>
+              <button type="button" data-mood="😮‍💨 Barely made it" class="px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50">😮‍💨 Barely made it</button>
+              <button type="button" data-mood="😴 Tired" class="px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50">😴 Tired</button>
+              <button type="button" data-mood="💪 Energized" class="px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50">💪 Energized</button>
+            </div>
+            <textarea id="checkin-note" rows="2" required placeholder="How did it go today?" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"></textarea>
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition">
+                Post Check-in
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Feed List -->
+        <div id="feed-list" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- PROFILE & HABIT BUILDER VIEW -->
+    <section id="view-profile" class="hidden max-w-2xl mx-auto space-y-6">
+      <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-xl font-bold text-slate-900">Your Profile</h2>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Display Name</label>
+          <input id="profile-name" type="text" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Bio / Motivation</label>
+          <textarea id="profile-bio" rows="2" placeholder="What are you working towards?" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button id="btn-save-profile" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition">
+            Save Profile
+          </button>
+          <button id="btn-enable-notifications" type="button" class="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+            🔔 Enable Reminders
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 id="habit-form-title" class="text-xl font-bold text-slate-900">Add a New Habit</h2>
+        <form id="habit-form" class="space-y-3">
+          <input id="habit-title" type="text" required placeholder="Habit title (e.g. Morning Walk)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          <div class="grid grid-cols-2 gap-3">
+            <select id="habit-frequency" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+              <option value="Daily">Daily</option>
+              <option value="Weekdays">Weekdays</option>
+              <option value="Weekends">Weekends</option>
+              <option value="Weekly">Weekly</option>
+            </select>
+            <input id="habit-goal" type="text" placeholder="Goal (e.g. 20 mins)" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          </div>
+          <input id="habit-partner" type="text" placeholder="Duo / Group partner name (optional)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          <div id="habit-time-builder"></div>
+          <div class="flex gap-2">
+            <button id="habit-submit-btn" type="submit" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              Add Habit
+            </button>
+            <button id="habit-cancel-edit" type="button" class="hidden px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-sm font-semibold transition">
+              Cancel
+            </button>
+          </div>
+        </form>
+
+        <div class="pt-4 border-t border-slate-100">
+          <h3 class="text-sm font-bold text-slate-700 mb-3">Your Habits</h3>
+          <div id="profile-habits-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      sendEmailVerification
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      orderBy,
+      limit,
+      onSnapshot,
+      increment,
+      arrayUnion
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getMessaging,
+      getToken
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+    // Verified Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyAFy3Rr_stgEVAl25-Wg48AJ9H_aAIbZY0",
+      authDomain: "sidebyside-d95a9.firebaseapp.com",
+      projectId: "sidebyside-d95a9",
+      storageBucket: "sidebyside-d95a9.firebasestorage.app",
+      messagingSenderId: "817542811493",
+      appId: "1:817542811493:web:c018e7f90de0da6f259b8c",
+      measurementId: "G-YYQMM8RWXC"
+    };
+
+    const VAPID_KEY = "BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let messaging = null;
+    try {
+      messaging = getMessaging(app);
+    } catch (e) {
+      console.warn("FCM not supported in this browser context:", e);
+    }
+
+    // State
+    const LOCAL_PROFILE_KEY = "sidebyside_profile_v1";
+    const LOCAL_FEED_KEY = "sidebyside_feed_v1";
+    let isLocalMode = false;
+    let currentUser = null;
+    let currentProfile = { name: "Friend", bio: "", habits: [], freezeTokens: 0 };
+    let feedPosts = [];
+    let unsubscribeFeed = null;
+    let editingHabitIndex = null;
+    let selectedMood = "";
+    let activeTimers = {};
+    let timerIntervals = {};
+    const MILESTONES = [3, 7, 14, 30, 100];
+
+    // Register Service Worker
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    // Utilities
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      const bg = type === "success" ? "bg-emerald-600" : type === "error" ? "bg-red-600" : "bg-slate-800";
+      el.className = `${bg} text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-lg pointer-events-auto toast-enter`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function launchConfetti() {
+      const colors = ["#ea580c", "#f59e0b", "#10b981", "#3b82f6", "#ec4899"];
+      for (let i = 0; i < 28; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.35}s`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 2600);
+      }
+    }
+
+    function parseTimerMinutes(goal) {
+      const m = String(goal || "").match(/(\d+)\s*(min|m\b)/i);
+      return m ? Math.max(1, parseInt(m[1], 10)) : 10;
+    }
+
+    function formatTimer(secs) {
+      const m = String(Math.floor(secs / 60)).padStart(2, "0");
+      const s = String(secs % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function getMilestoneBadge(streak) {
+      if (streak >= 100) return "🏆 100d";
+      if (streak >= 30) return "👑 30d";
+      if (streak >= 14) return "⭐ 14d";
+      if (streak >= 7) return "🎯 7d";
+      if (streak >= 3) return "✨ 3d";
+      return "";
+    }
+
+    function getYesterdayKey() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function validateEmailDomain(email) {
+      const cleaned = String(email || "").trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/;
+      if (!emailRegex.test(cleaned)) {
+        return { valid: false, reason: "Please enter a valid email address." };
+      }
+      const domain = cleaned.split("@")[1];
+      const blockedDomains = [
+        "mailinator.com",
+        "tempmail.com",
+        "10minutemail.com",
+        "guerrillamail.com",
+        "yopmail.com",
+        "throwawaymail.com",
+        "trashmail.com"
+      ];
+      if (blockedDomains.includes(domain)) {
+        return { valid: false, reason: "Disposable email domains are not allowed." };
+      }
+      return { valid: true };
+    }
+
+    // Time Builder
+    function createDefaultTimeState() {
+      return { mode: "clock", slots: [{ start: "0900" }] };
+    }
+
+    function formatTimeSummary(state) {
+      if (state.mode === "anytime") return "Anytime";
+      const s = state.slots[0]?.start || "0900";
+      const h = parseInt(s.slice(0, 2), 10);
+      const m = s.slice(2, 4);
+      const ampm = h >= 12 ? "PM" : "AM";
+      const hr12 = h % 12 === 0 ? 12 : h % 12;
+      return `${hr12}:${m} ${ampm}`;
+    }
+
+    function createTimeBuilder(mountId) {
+      const mount = document.getElementById(mountId);
+      let state = createDefaultTimeState();
+      if (!mount) {
+        return {
+          getValue: () => ({ timeOfDay: formatTimeSummary(state), timeSchedule: JSON.parse(JSON.stringify(state)) }),
+          reset: () => { state = createDefaultTimeState(); }
+        };
+      }
+
+      function render() {
+        const val = `${state.slots[0].start.slice(0, 2)}:${state.slots[0].start.slice(2, 4)}`;
+        mount.innerHTML = `
+          <div class="space-y-2.5 bg-slate-50 rounded-2xl border border-slate-200 p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">Reminder Time</span>
+              <select data-time-mode class="text-xs font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1">
+                <option value="clock" ${state.mode === "clock" ? "selected" : ""}>Specific time</option>
+                <option value="anytime" ${state.mode === "anytime" ? "selected" : ""}>Anytime</option>
+              </select>
+            </div>
+            ${state.mode === "clock" ? `
+              <input data-time-input type="time" value="${val}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+            ` : ""}
+          </div>
+        `;
+        mount.querySelector("[data-time-mode]").onchange = (e) => {
+          state.mode = e.target.value;
+          render();
+        };
+        const tInput = mount.querySelector("[data-time-input]");
+        if (tInput) {
+          tInput.onchange = (e) => {
+            state.slots[0].start = e.target.value.replace(":", "") || "0900";
+          };
+        }
+      }
+
+      render();
+      return {
+        getValue: () => ({ timeOfDay: formatTimeSummary(state), timeSchedule: JSON.parse(JSON.stringify(state)) }),
+        setValue: (sched) => {
+          if (sched && sched.slots && sched.slots.length > 0) {
+            state = JSON.parse(JSON.stringify(sched));
+          } else {
+            state = createDefaultTimeState();
+          }
+          render();
+        },
+        reset: () => { state = createDefaultTimeState(); render(); }
+      };
+    }
+
+    const habitTimeBuilder = createTimeBuilder("habit-time-builder");
+
+    // Persistence helpers
+    function loadLocalData() {
+      try {
+        currentProfile = JSON.parse(localStorage.getItem(LOCAL_PROFILE_KEY)) || { name: "You", bio: "", habits: [], freezeTokens: 0 };
+        feedPosts = JSON.parse(localStorage.getItem(LOCAL_FEED_KEY)) || [];
+      } catch {
+        currentProfile = { name: "You", bio: "", habits: [], freezeTokens: 0 };
+        feedPosts = [];
+      }
+    }
+
+    async function saveProfileData() {
+      if (isLocalMode || !currentUser) {
+        localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(currentProfile));
+        return;
+      }
+      try {
+        await setDoc(doc(db, "profiles", currentUser.uid), currentProfile, { merge: true });
+      } catch (err) {
+        showToast("Could not save profile — check your connection.", "error");
+        console.error(err);
+      }
+    }
+
+    function saveLocalFeed() {
+      localStorage.setItem(LOCAL_FEED_KEY, JSON.stringify(feedPosts));
+    }
+
+    // View Switching
+    function showView(viewId) {
+      ["view-auth", "view-feed", "view-profile"].forEach((id) => {
+        document.getElementById(id).classList.toggle("hidden", id !== viewId);
+      });
+      const header = document.getElementById("app-header");
+      header.classList.toggle("hidden", viewId === "view-auth");
+      const verifyBanner = document.getElementById("verify-banner");
+      if (viewId === "view-auth" || isLocalMode || !currentUser || currentUser.emailVerified) {
+        verifyBanner.classList.add("hidden");
+      } else {
+        verifyBanner.classList.remove("hidden");
+      }
+      document.getElementById("header-mode-label").textContent = isLocalMode ? "Local Mode (Offline)" : "Cloud Sync";
+      if (viewId === "view-feed") renderFeedView();
+      if (viewId === "view-profile") renderProfileView();
+    }
+
+    // Header & Quick Navigation Buttons (RESTORED)
+    document.getElementById("nav-feed").onclick = () => {
+      document.getElementById("nav-feed").className = "px-3 py-1.5 rounded-xl text-sm font-semibold bg-orange-50 text-orange-700";
+      document.getElementById("nav-profile").className = "px-3 py-1.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100";
+      showView("view-feed");
+    };
+
+    document.getElementById("nav-profile").onclick = () => {
+      document.getElementById("nav-profile").className = "px-3 py-1.5 rounded-xl text-sm font-semibold bg-orange-50 text-orange-700";
+      document.getElementById("nav-feed").className = "px-3 py-1.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100";
+      showView("view-profile");
+    };
+
+    document.getElementById("btn-quick-add-habit").onclick = () => {
+      document.getElementById("nav-profile").click();
+    };
+
+    document.getElementById("btn-export-ics").onclick = () => {
+      downloadICS();
+    };
+
+    document.getElementById("btn-signout").onclick = async () => {
+      if (unsubscribeFeed) {
+        unsubscribeFeed();
+        unsubscribeFeed = null;
+      }
+      isLocalMode = false;
+      currentUser = null;
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.error(err);
+      }
+      showView("view-auth");
+    };
+
+    // Render Feed View
+    function renderFeedView() {
+      const today = getTodayKey();
+      const habitsList = document.getElementById("habits-list");
+      const habitSelect = document.getElementById("checkin-habit");
+      const tokensCount = document.getElementById("freeze-tokens-count");
+      if (tokensCount) {
+        tokensCount.textContent = `${currentProfile.freezeTokens || 0} / 2`;
+      }
+
+      // Weekly Mini-Recap Card
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const weeklyPosts = feedPosts.filter((p) => (p.createdAt || 0) >= weekAgo);
+      document.getElementById("recap-checkins").textContent = String(weeklyPosts.length);
+      const bestStreak = Math.max(0, ...(currentProfile.habits || []).map((h) => h.streak || 0));
+      document.getElementById("recap-streak").textContent = `${bestStreak} 🔥`;
+      const reactTotals = {};
+      weeklyPosts.forEach((p) => {
+        const count = (p.reactions?.fire || 0) + (p.reactions?.clap || 0);
+        if (p.author) reactTotals[p.author] = (reactTotals[p.author] || 0) + count;
+      });
+      const topCheer = Object.entries(reactTotals).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById("recap-cheerleader").textContent = topCheer && topCheer[1] > 0 ? topCheer[0] : "—";
+
+      habitSelect.innerHTML = `<option value="">General Update</option>` +
+        (currentProfile.habits || []).map((h) => `<option value="${escapeHtml(h.title)}">${escapeHtml(h.title)}</option>`).join("");
+
+      if (!currentProfile.habits || currentProfile.habits.length === 0) {
+        habitsList.innerHTML = `<p class="text-xs text-slate-400">No habits yet. Tap "Manage Habits" to add your first one!</p>`;
+      } else {
+        habitsList.innerHTML = currentProfile.habits.map((h, i) => {
+          const done = h.lastCompleted === today;
+          const badge = getMilestoneBadge(h.streak || 0);
+          const remaining = activeTimers[i];
+          const canFreeze = !done && (currentProfile.freezeTokens || 0) > 0 && (h.streak || 0) > 0;
+          return `
+            <div class="p-3 rounded-2xl border space-y-2 ${done ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-900 truncate ${done ? "line-through text-emerald-800" : ""}">
+                    ${escapeHtml(h.title)} ${badge ? `<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full ml-1">${badge}</span>` : ""}
+                  </p>
+                  <p class="text-[11px] text-slate-500">
+                    ${escapeHtml(h.timeOfDay || "Anytime")} · Streak: ${h.streak || 0} 🔥
+                    ${h.partner ? ` · 👥 ${escapeHtml(h.partner)}` : ""}
+                  </p>
+                </div>
+                <button data-toggle-habit="${i}" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${done ? "bg-emerald-600 text-white" : "bg-white border border-slate-200 text-slate-700 hover:bg-orange-50"}">
+                  ${done ? "Done" : "Check"}
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                ${!done ? `<button data-timer-habit="${i}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-orange-50">${remaining !== undefined ? `⏱ ${formatTimer(remaining)}` : "▶ Focus Timer"}</button>` : ""}
+                ${canFreeze ? `<button data-freeze-habit="${i}" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-[11px] font-semibold text-sky-800">🧊 Use Freeze</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        habitsList.querySelectorAll("[data-toggle-habit]").forEach((b) => {
+          b.onclick = async () => {
+            const idx = Number(b.dataset.toggleHabit);
+            const h = currentProfile.habits[idx];
+            const yesterday = getYesterdayKey();
+            if (h.lastCompleted === today) {
+              h.lastCompleted = h.previousCompleted || null;
+              h.streak = Math.max(0, (h.streak || 1) - 1);
+            } else {
+              h.previousCompleted = h.lastCompleted || null;
+              const wasYesterday = h.lastCompleted === yesterday;
+              h.lastCompleted = today;
+              h.streak = wasYesterday ? (h.streak || 0) + 1 : 1;
+              if (h.streak % 7 === 0 && (currentProfile.freezeTokens || 0) < 2) {
+                currentProfile.freezeTokens = (currentProfile.freezeTokens || 0) + 1;
+                showToast("Earned 1 🧊 Streak Freeze Token!", "success");
+              }
+              if (MILESTONES.includes(h.streak)) {
+                launchConfetti();
+                showToast(`🎉 Milestone! ${h.streak}-day streak on "${h.title}"!`, "success");
+              } else {
+                showToast(`Completed "${h.title}"! Streak: ${h.streak}`, "success");
+              }
+            }
+            await saveProfileData();
+            renderFeedView();
+          };
+        });
+
+        habitsList.querySelectorAll("[data-freeze-habit]").forEach((b) => {
+          b.onclick = async () => {
+            const idx = Number(b.dataset.freezeHabit);
+            const h = currentProfile.habits[idx];
+            if ((currentProfile.freezeTokens || 0) <= 0) return;
+            currentProfile.freezeTokens -= 1;
+            h.previousCompleted = h.lastCompleted || null;
+            h.lastCompleted = today;
+            showToast(`🧊 Freeze token used on "${h.title}". Streak saved!`, "success");
+            await saveProfileData();
+            renderFeedView();
+          };
+        });
+
+        habitsList.querySelectorAll("[data-timer-habit]").forEach((b) => {
+          b.onclick = () => {
+            const idx = Number(b.dataset.timerHabit);
+            const h = currentProfile.habits[idx];
+            if (timerIntervals[idx]) {
+              clearInterval(timerIntervals[idx]);
+              delete timerIntervals[idx];
+              delete activeTimers[idx];
+              renderFeedView();
+              return;
+            }
+            const mins = parseTimerMinutes(h.goal);
+            activeTimers[idx] = mins * 60;
+            showToast(`Focus timer started (${mins} min) for "${h.title}".`);
+            timerIntervals[idx] = setInterval(async () => {
+              activeTimers[idx] -= 1;
+              if (activeTimers[idx] <= 0) {
+                clearInterval(timerIntervals[idx]);
+                delete timerIntervals[idx];
+                delete activeTimers[idx];
+                const todayKey = getTodayKey();
+                if (h.lastCompleted !== todayKey) {
+                  h.previousCompleted = h.lastCompleted || null;
+                  h.lastCompleted = todayKey;
+                  h.streak = (h.streak || 0) + 1;
+                  await saveProfileData();
+                }
+                document.getElementById("checkin-habit").value = h.title;
+                document.getElementById("checkin-note").value = `Finished my ${mins}-min focus session for ${h.title}!`;
+                launchConfetti();
+                showToast(`Timer done! "${h.title}" checked off!`, "success");
+              }
+              if (!document.getElementById("view-feed").classList.contains("hidden")) {
+                renderFeedView();
+              }
+            }, 1000);
+            renderFeedView();
+          };
+        });
+      }
+
+      const feedList = document.getElementById("feed-list");
+      if (feedPosts.length === 0) {
+        feedList.innerHTML = `<div class="bg-white rounded-3xl border border-slate-200 p-8 text-center text-sm text-slate-400">No check-ins yet. Share your first update above!</div>`;
+        return;
+      }
+
+      feedList.innerHTML = feedPosts.map((p, idx) => {
+        const postId = p.id || String(idx);
+        const reactions = p.reactions || { fire: 0, clap: 0 };
+        const comments = p.comments || [];
+        return `
+          <article class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-slate-900 text-sm">
+                  ${escapeHtml(p.author || "Friend")}
+                  ${p.mood ? `<span class="ml-1.5 text-[11px] font-semibold bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full">${escapeHtml(p.mood)}</span>` : ""}
+                </p>
+                <p class="text-[11px] text-slate-400">${escapeHtml(p.habit || "Update")} · ${new Date(p.createdAt || Date.now()).toLocaleString()}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                ${(p.uid !== (isLocalMode ? "local" : currentUser?.uid)) ? `
+                  <button data-nudge-author="${escapeHtml(p.author || "Friend")}" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold">👋 Nudge</button>
+                ` : ""}
+                ${(!isLocalMode && currentUser && p.uid === currentUser.uid) ? `
+                  <button data-delete-post="${escapeHtml(postId)}" class="text-xs text-slate-400 hover:text-red-600">Delete</button>
+                ` : ""}
+              </div>
+            </div>
+            <p class="text-sm text-slate-700 leading-relaxed break-words">${escapeHtml(p.note)}</p>
+            <div class="flex items-center gap-2 pt-1">
+              <button data-react="fire" data-post-id="${escapeHtml(postId)}" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-xs font-semibold">🔥 ${reactions.fire || 0}</button>
+              <button data-react="clap" data-post-id="${escapeHtml(postId)}" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-xs font-semibold">👏 ${reactions.clap || 0}</button>
+            </div>
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+              ${comments.map((c) => `
+                <div class="text-xs bg-slate-50 rounded-xl px-3 py-2 break-words">
+                  <span class="font-bold text-slate-800">${escapeHtml(c.author)}:</span>
+                  <span class="text-slate-600">${escapeHtml(c.text)}</span>
+                </div>
+              `).join("")}
+              <!-- Quick-Reply Encouragement Chips -->
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-quick-reply="Proud of you!" data-post-id="${escapeHtml(postId)}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-[11px] font-semibold text-slate-600">Proud of you!</button>
+                <button type="button" data-quick-reply="Let's gooo!" data-post-id="${escapeHtml(postId)}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-[11px] font-semibold text-slate-600">Let's gooo!</button>
+                <button type="button" data-quick-reply="Right behind you!" data-post-id="${escapeHtml(postId)}" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-[11px] font-semibold text-slate-600">Right behind you!</button>
+              </div>
+              <form data-comment-form="${escapeHtml(postId)}" class="flex gap-2">
+                <input name="comment" type="text" required placeholder="Leave encouragement..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-semibold">Send</button>
+              </form>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      feedList.querySelectorAll("[data-react]").forEach((btn) => {
+        btn.onclick = async () => {
+          const postId = btn.dataset.postId;
+          const kind = btn.dataset.react;
+          const post = feedPosts.find((x, i) => (x.id || String(i)) === postId);
+          if (!post) return;
+          if (isLocalMode || !post.id) {
+            post.reactions = post.reactions || { fire: 0, clap: 0 };
+            post.reactions[kind] = (post.reactions[kind] || 0) + 1;
+            saveLocalFeed();
+            renderFeedView();
+          } else {
+            try {
+              await updateDoc(doc(db, "checkins", post.id), {
+                [`reactions.${kind}`]: increment(1)
+              });
+            } catch (err) {
+              showToast("Could not add reaction — check your connection.", "error");
+              console.error(err);
+            }
+          }
+        };
+      });
+
+      feedList.querySelectorAll("[data-delete-post]").forEach((btn) => {
+        btn.onclick = async () => {
+          const postId = btn.dataset.deletePost;
+          if (!isLocalMode && postId) {
+            try {
+              await deleteDoc(doc(db, "checkins", postId));
+              showToast("Check-in deleted.");
+            } catch (err) {
+              showToast("Could not delete check-in — check your connection.", "error");
+              console.error(err);
+            }
+          }
+        };
+      });
+
+      feedList.querySelectorAll("[data-nudge-author]").forEach((btn) => {
+        btn.onclick = () => {
+          showToast(`👋 Nudged ${btn.dataset.nudgeAuthor} to keep going!`, "success");
+        };
+      });
+
+      feedList.querySelectorAll("[data-quick-reply]").forEach((btn) => {
+        btn.onclick = async () => {
+          const postId = btn.dataset.postId;
+          const text = btn.dataset.quickReply;
+          const post = feedPosts.find((x, i) => (x.id || String(i)) === postId);
+          if (!post) return;
+          const newComment = { author: currentProfile.name || "Friend", text };
+          if (isLocalMode || !post.id) {
+            post.comments = post.comments || [];
+            post.comments.push(newComment);
+            saveLocalFeed();
+            renderFeedView();
+          } else {
+            try {
+              await updateDoc(doc(db, "checkins", post.id), {
+                comments: arrayUnion(newComment)
+              });
+            } catch (err) {
+              showToast("Could not send quick reply.", "error");
+              console.error(err);
+            }
+          }
+        };
+      });
+
+      feedList.querySelectorAll("[data-comment-form]").forEach((form) => {
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const postId = form.dataset.commentForm;
+          const input = form.querySelector('input[name="comment"]');
+          const text = input ? input.value.trim() : "";
+          if (!text) return;
+          const post = feedPosts.find((x, i) => (x.id || String(i)) === postId);
+          if (!post) return;
+          const newComment = { author: currentProfile.name || "Friend", text };
+          if (isLocalMode || !post.id) {
+            post.comments = post.comments || [];
+            post.comments.push(newComment);
+            saveLocalFeed();
+            renderFeedView();
+          } else {
+            try {
+              await updateDoc(doc(db, "checkins", post.id), {
+                comments: arrayUnion(newComment)
+              });
+              input.value = "";
+            } catch (err) {
+              showToast("Could not post comment — check your connection.", "error");
+              console.error(err);
+            }
+          }
+        };
+      });
+    }
+
+    // Render Profile View
+    function renderProfileView() {
+      document.getElementById("profile-name").value = currentProfile.name || "";
+      document.getElementById("profile-bio").value = currentProfile.bio || "";
+      const list = document.getElementById("profile-habits-list");
+      if (!currentProfile.habits || currentProfile.habits.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400">No habits added yet.</p>`;
+        return;
+      }
+      list.innerHTML = currentProfile.habits.map((h, i) => `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <div>
+            <p class="text-sm font-semibold text-slate-900">${escapeHtml(h.title)}</p>
+            <p class="text-[11px] text-slate-500">${escapeHtml(h.frequency)} · ${escapeHtml(h.timeOfDay || "Anytime")} ${h.goal ? "· " + escapeHtml(h.goal) : ""} · Streak: ${h.streak || 0} 🔥</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button data-edit-habit="${i}" class="text-xs font-semibold text-orange-600 hover:underline">Edit</button>
+            <button data-remove-habit="${i}" class="text-xs font-semibold text-red-600 hover:underline">Remove</button>
+          </div>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("[data-edit-habit]").forEach((btn) => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.editHabit);
+          const h = currentProfile.habits[i];
+          editingHabitIndex = i;
+          document.getElementById("habit-title").value = h.title || "";
+          document.getElementById("habit-frequency").value = h.frequency || "Daily";
+          document.getElementById("habit-goal").value = h.goal || "";
+          document.getElementById("habit-partner").value = h.partner || "";
+          habitTimeBuilder.setValue(h.timeSchedule);
+          document.getElementById("habit-form-title").textContent = "Edit Habit";
+          document.getElementById("habit-submit-btn").textContent = "Save Changes";
+          document.getElementById("habit-cancel-edit").classList.remove("hidden");
+          document.getElementById("habit-title").focus();
+        };
+      });
+
+      list.querySelectorAll("[data-remove-habit]").forEach((btn) => {
+        btn.onclick = async () => {
+          const idx = Number(btn.dataset.removeHabit);
+          if (editingHabitIndex === idx) {
+            editingHabitIndex = null;
+            document.getElementById("habit-form").reset();
+            habitTimeBuilder.reset();
+            document.getElementById("habit-form-title").textContent = "Add a New Habit";
+            document.getElementById("habit-submit-btn").textContent = "Add Habit";
+            document.getElementById("habit-cancel-edit").classList.add("hidden");
+          }
+          currentProfile.habits.splice(idx, 1);
+          await saveProfileData();
+          renderProfileView();
+          showToast("Habit removed.");
+        };
+      });
+    }
+
+    // Download .ics Calendar File (with DTEND and sanitized text)
+    function downloadICS() {
+      if (!currentProfile.habits || currentProfile.habits.length === 0) {
+        showToast("Add a habit first before exporting.", "error");
+        return;
+      }
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SidebySide//Habits//EN"];
+
+      currentProfile.habits.forEach((h, i) => {
+        const rawTime = (h.timeSchedule && h.timeSchedule.mode === "clock" && h.timeSchedule.slots[0]?.start)
+          ? h.timeSchedule.slots[0].start.padStart(4, "0")
+          : "0900";
+        const startHour = parseInt(rawTime.slice(0, 2), 10) || 0;
+        const startMin = parseInt(rawTime.slice(2, 4), 10) || 0;
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour, startMin + 30);
+        const endDateStr = `${endDate.getFullYear()}${String(endDate.getMonth() + 1).padStart(2, "0")}${String(endDate.getDate()).padStart(2, "0")}`;
+        const endTimeStr = `${String(endDate.getHours()).padStart(2, "0")}${String(endDate.getMinutes()).padStart(2, "0")}00`;
+        const safeTitle = String(h.title || "").replace(/[\r\n]+/g, " ").trim();
+        const safeDesc = String(`${h.frequency}${h.goal ? " | Goal: " + h.goal : ""}`).replace(/[\r\n]+/g, " ").trim();
+
+        lines.push("BEGIN:VEVENT");
+        lines.push(`UID:sidebyside-${Date.now()}-${i}@local`);
+        lines.push(`DTSTART:${dateStr}T${rawTime}00`);
+        lines.push(`DTEND:${endDateStr}T${endTimeStr}`);
+        lines.push(`SUMMARY:${safeTitle}`);
+        lines.push(`DESCRIPTION:${safeDesc}`);
+        lines.push("END:VEVENT");
+      });
+
+      lines.push("END:VCALENDAR");
+      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sidebyside-habits.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Exported sidebyside-habits.ics!", "success");
+    }
+
+    // Auth UI State
+    let authMode = "signin";
+    const tabSignin = document.getElementById("tab-signin");
+    const tabSignup = document.getElementById("tab-signup");
+    const nameWrap = document.getElementById("signup-name-wrap");
+    const submitBtn = document.getElementById("auth-submit");
+    const authError = document.getElementById("auth-error");
+
+    tabSignin.onclick = () => {
+      authMode = "signin";
+      tabSignin.className = "py-2 rounded-xl text-sm font-semibold bg-white text-slate-900 shadow-sm transition";
+      tabSignup.className = "py-2 rounded-xl text-sm font-semibold text-slate-500 transition";
+      nameWrap.classList.add("hidden");
+      submitBtn.textContent = "Sign In";
+      authError.classList.add("hidden");
+    };
+
+    tabSignup.onclick = () => {
+      authMode = "signup";
+      tabSignup.className = "py-2 rounded-xl text-sm font-semibold bg-white text-slate-900 shadow-sm transition";
+      tabSignin.className = "py-2 rounded-xl text-sm font-semibold text-slate-500 transition";
+      nameWrap.classList.remove("hidden");
+      submitBtn.textContent = "Create Account";
+      authError.classList.add("hidden");
+    };
+
+    document.getElementById("auth-form").onsubmit = async (e) => {
+      e.preventDefault();
+      authError.classList.add("hidden");
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const displayName = document.getElementById("auth-name").value.trim() || "Friend";
+
+      const check = validateEmailDomain(email);
+      if (!check.valid) {
+        authError.textContent = check.reason;
+        authError.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        if (authMode === "signup") {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await sendEmailVerification(cred.user);
+          await setDoc(doc(db, "profiles", cred.user.uid), {
+            name: displayName,
+            bio: "",
+            habits: [],
+            freezeTokens: 0
+          });
+          showToast("Account created! Verification email sent.", "success");
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast("Signed in!", "success");
+        }
+      } catch (err) {
+        authError.textContent = err.message || "Authentication failed.";
+        authError.classList.remove("hidden");
+      }
+    };
+
+    document.getElementById("btn-local-mode").onclick = () => {
+      isLocalMode = true;
+      loadLocalData();
+      showView("view-feed");
+    };
+
+    // Mood Picker & Check-in Composer
+    document.querySelectorAll("#mood-picker [data-mood]").forEach((btn) => {
+      btn.onclick = () => {
+        const mood = btn.dataset.mood;
+        selectedMood = selectedMood === mood ? "" : mood;
+        document.querySelectorAll("#mood-picker [data-mood]").forEach((b) => {
+          const active = b.dataset.mood === selectedMood;
+          b.className = active
+            ? "px-3 py-1 rounded-full text-xs font-semibold border border-orange-500 bg-orange-100 text-orange-800"
+            : "px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50";
+        });
+      };
+    });
+
+    document.getElementById("checkin-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const habit = document.getElementById("checkin-habit").value;
+      const note = document.getElementById("checkin-note").value.trim();
+      if (!note) return;
+
+      const newPost = {
+        author: currentProfile.name || "Friend",
+        uid: isLocalMode ? "local" : currentUser.uid,
+        habit,
+        mood: selectedMood,
+        note,
+        createdAt: Date.now(),
+        reactions: { fire: 0, clap: 0 },
+        comments: []
+      };
+
+      selectedMood = "";
+      document.querySelectorAll("#mood-picker [data-mood]").forEach((b) => {
+        b.className = "px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-orange-50";
+      });
+
+      if (isLocalMode) {
+        feedPosts.unshift(newPost);
+        saveLocalFeed();
+        renderFeedView();
+        document.getElementById("checkin-note").value = "";
+        showToast("Check-in posted!", "success");
+      } else {
+        try {
+          await addDoc(collection(db, "checkins"), newPost);
+          document.getElementById("checkin-note").value = "";
+          showToast("Check-in posted!", "success");
+        } catch (err) {
+          showToast("Could not post check-in — check your connection.", "error");
+          console.error(err);
+        }
+      }
+    };
+
+    document.getElementById("btn-save-profile").onclick = async () => {
+      currentProfile.name = document.getElementById("profile-name").value.trim() || "Friend";
+      currentProfile.bio = document.getElementById("profile-bio").value.trim();
+      await saveProfileData();
+      showToast("Profile saved!", "success");
+    };
+
+    // Phase 5: Enable Push Notifications (iOS 16.4+ requires a user tap)
+    const notifBtn = document.getElementById("btn-enable-notifications");
+    if (notifBtn) {
+      notifBtn.onclick = async () => {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+          showToast("Push notifications require iOS 16.4+ added to your Home Screen.", "error");
+          return;
+        }
+        if (isLocalMode || !currentUser) {
+          showToast("Sign in to your cloud account to enable reminders.", "error");
+          return;
+        }
+        try {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") {
+            showToast("Notification permission was not granted.", "error");
+            return;
+          }
+          const swReg = await navigator.serviceWorker.ready;
+          const token = await getToken(messaging, {
+            vapidKey: VAPID_KEY,
+            serviceWorkerRegistration: swReg
+          });
+          if (token) {
+            currentProfile.fcmToken = token;
+            await saveProfileData();
+            notifBtn.textContent = "🔔 Reminders Enabled";
+            showToast("Reminders enabled! You're all set.", "success");
+          } else {
+            showToast("Could not get notification token. Try again.", "error");
+          }
+        } catch (err) {
+          showToast("Could not enable reminders — check permissions.", "error");
+          console.error("FCM Error:", err);
+        }
+      };
+    }
+
+    document.getElementById("btn-resend-verify").onclick = async () => {
+      if (!currentUser) return;
+      try {
+        await sendEmailVerification(currentUser);
+        showToast("Verification email resent!", "success");
+      } catch (err) {
+        showToast("Could not resend email — try again shortly.", "error");
+        console.error(err);
+      }
+    };
+
+    document.getElementById("btn-refresh-verify").onclick = async () => {
+      if (!currentUser) return;
+      try {
+        await currentUser.reload();
+        if (currentUser.emailVerified) {
+          document.getElementById("verify-banner").classList.add("hidden");
+          showToast("Email verified! Thank you.", "success");
+        } else {
+          showToast("Not verified yet — check your inbox (and spam folder).", "error");
+        }
+      } catch (err) {
+        showToast("Could not check status — check your connection.", "error");
+        console.error(err);
+      }
+    };
+
+    document.getElementById("habit-cancel-edit").onclick = () => {
+      editingHabitIndex = null;
+      document.getElementById("habit-form").reset();
+      habitTimeBuilder.reset();
+      document.getElementById("habit-form-title").textContent = "Add a New Habit";
+      document.getElementById("habit-submit-btn").textContent = "Add Habit";
+      document.getElementById("habit-cancel-edit").classList.add("hidden");
+    };
+
+    document.getElementById("habit-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("habit-title").value.trim();
+      const frequency = document.getElementById("habit-frequency").value;
+      const goal = document.getElementById("habit-goal").value.trim();
+      const partner = document.getElementById("habit-partner").value.trim();
+      if (!title) return;
+
+      const timeData = habitTimeBuilder.getValue();
+      currentProfile.habits = currentProfile.habits || [];
+
+      if (editingHabitIndex !== null && currentProfile.habits[editingHabitIndex]) {
+        const existing = currentProfile.habits[editingHabitIndex];
+        currentProfile.habits[editingHabitIndex] = {
+          ...existing,
+          title,
+          frequency,
+          goal,
+          partner,
+          timeOfDay: timeData.timeOfDay,
+          timeSchedule: timeData.timeSchedule
+        };
+        editingHabitIndex = null;
+        document.getElementById("habit-form-title").textContent = "Add a New Habit";
+        document.getElementById("habit-submit-btn").textContent = "Add Habit";
+        document.getElementById("habit-cancel-edit").classList.add("hidden");
+        showToast(`Updated "${title}"!`, "success");
+      } else {
+        currentProfile.habits.push({
+          title,
+          frequency,
+          goal,
+          partner,
+          timeOfDay: timeData.timeOfDay,
+          timeSchedule: timeData.timeSchedule,
+          streak: 0,
+          lastCompleted: null,
+          previousCompleted: null
+        });
+        showToast(`Added "${title}"!`, "success");
+      }
+
+      await saveProfileData();
+      e.target.reset();
+      habitTimeBuilder.reset();
+      renderProfileView();
+    };
+
+    // Firebase Auth Listener
+    onAuthStateChanged(auth, async (user) => {
+      if (isLocalMode) return;
+      currentUser = user;
+      if (!user) {
+        showView("view-auth");
+        return;
+      }
+
+      try {
+        const snap = await getDoc(doc(db, "profiles", user.uid));
+        if (snap.exists()) {
+          currentProfile = snap.data();
+        } else {
+          currentProfile = { name: user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
+          await setDoc(doc(db, "profiles", user.uid), currentProfile);
+        }
+      } catch {
+        currentProfile = { name: user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
+      }
+
+      if (unsubscribeFeed) unsubscribeFeed();
+      const q = query(collection(db, "checkins"), orderBy("createdAt", "desc"), limit(50));
+      unsubscribeFeed = onSnapshot(q, (snapshot) => {
+        feedPosts = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (!document.getElementById("view-feed").classList.contains("hidden")) {
+          renderFeedView();
+        }
+      });
+
+      showView("view-feed");
+    });
+  </script>
+</body>
+</html>

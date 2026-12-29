@@ -1,5 +1,5 @@
 // SidebySide Service Worker (sw.js)
-const CACHE_NAME = 'sidebyside-v2';
+const CACHE_NAME = 'sidebyside-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate Event: Clean up old caches (e.g., sidebyside-v1)
+// Activate Event: Clean up old caches (e.g., sidebyside-v1, sidebyside-v2)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {

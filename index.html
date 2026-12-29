@@ -208,9 +208,14 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Bio / Motivation</label>
           <textarea id="profile-bio" rows="2" placeholder="What are you working towards?" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"></textarea>
         </div>
-        <button id="btn-save-profile" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition">
-          Save Profile
-        </button>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button id="btn-save-profile" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition">
+            Save Profile
+          </button>
+          <button id="btn-enable-notifications" type="button" class="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+            🔔 Enable Reminders
+          </button>
+        </div>
       </div>
 
       <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -273,6 +278,10 @@
       increment,
       arrayUnion
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getMessaging,
+      getToken
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
     // Verified Firebase configuration
     const firebaseConfig = {
@@ -285,9 +294,17 @@
       measurementId: "G-YYQMM8RWXC"
     };
 
+    const VAPID_KEY = "BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4";
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    let messaging = null;
+    try {
+      messaging = getMessaging(app);
+    } catch (e) {
+      console.warn("FCM not supported in this browser context:", e);
+    }
 
     // State
     const LOCAL_PROFILE_KEY = "sidebyside_profile_v1";
@@ -1039,6 +1056,44 @@
       await saveProfileData();
       showToast("Profile saved!", "success");
     };
+
+    // Phase 5: Enable Push Notifications (iOS 16.4+ requires a user tap)
+    const notifBtn = document.getElementById("btn-enable-notifications");
+    if (notifBtn) {
+      notifBtn.onclick = async () => {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+          showToast("Push notifications require iOS 16.4+ added to your Home Screen.", "error");
+          return;
+        }
+        if (isLocalMode || !currentUser) {
+          showToast("Sign in to your cloud account to enable reminders.", "error");
+          return;
+        }
+        try {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") {
+            showToast("Notification permission was not granted.", "error");
+            return;
+          }
+          const swReg = await navigator.serviceWorker.ready;
+          const token = await getToken(messaging, {
+            vapidKey: VAPID_KEY,
+            serviceWorkerRegistration: swReg
+          });
+          if (token) {
+            currentProfile.fcmToken = token;
+            await saveProfileData();
+            notifBtn.textContent = "🔔 Reminders Enabled";
+            showToast("Reminders enabled! You're all set.", "success");
+          } else {
+            showToast("Could not get notification token. Try again.", "error");
+          }
+        } catch (err) {
+          showToast("Could not enable reminders — check permissions.", "error");
+          console.error("FCM Error:", err);
+        }
+      };
+    }
 
     document.getElementById("btn-resend-verify").onclick = async () => {
       if (!currentUser) return;

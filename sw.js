@@ -73,12 +73,32 @@ self.addEventListener('fetch', (event) => {
 
 // Push Event: Ready for Firebase Cloud Messaging notifications (Phase 5)
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
-  const title = data.title || 'SidebySide Reminder';
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { notification: { title: 'SidebySide', body: event.data ? event.data.text() : '' } };
+  }
+  const notif = payload.notification || payload;
+  const title = notif.title || 'SidebySide Reminder';
   const options = {
-    body: data.body || 'Time to check in on your habits!',
+    body: notif.body || 'Time to check in on your habits!',
     icon: './icon-192.jpeg',
-    badge: './icon-192.jpeg'
+    badge: './icon-192.jpeg',
+    data: payload.data || {}
   };
   event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Notification Click Event: Open or focus the SidebySide app
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow('./index.html');
+    })
+  );
 });

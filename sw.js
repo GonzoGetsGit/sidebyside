@@ -1,5 +1,5 @@
 // SidebySide Service Worker (sw.js)
-const CACHE_NAME = 'sidebyside-v5';
+const CACHE_NAME = 'sidebyside-v8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate Event: Clean up old caches (e.g., sidebyside-v1, sidebyside-v2)
+// Activate Event: Clean up old caches and take control immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -32,11 +32,15 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch Event: Network-First for HTML/navigation so updates appear right away,
-// Runtime cache for Tailwind CDN so styling works offline (#7),
-// Cache-First for static assets (icons, manifest) with network fallback.
+// Fetch Event:
+// - Skip non-GET & cross-origin Firebase streams (iOS Safari safe)
+// - Runtime cache for Tailwind CDN so styling works offline
+// - Network-First for same-origin HTML/navigation
+// - Cache-First for same-origin static assets
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
+
   if (req.url.includes('cdn.tailwindcss.com')) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
@@ -50,6 +54,14 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
+  let reqUrl;
+  try {
+    reqUrl = new URL(req.url);
+  } catch {
+    return;
+  }
+  if (reqUrl.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
@@ -66,12 +78,12 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(req).then((cachedResponse) => {
-      return cachedResponse || fetch(req);
+      return cachedResponse || fetch(req).catch(() => new Response('', { status: 503 }));
     })
   );
 });
 
-// Push Event: Ready for Firebase Cloud Messaging notifications (Phase 5)
+// Push Event: Display incoming FCM push notifications
 self.addEventListener('push', (event) => {
   let payload = {};
   try {

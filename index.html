@@ -128,10 +128,11 @@
     </section>
 
     <!-- FEED VIEW -->
-    <section id="view-feed" class="hidden grid grid-cols-1 md:grid-cols-3 gap-6">
-      <!-- Sidebar: Today's Habits -->
-      <aside class="md:col-span-1 space-y-4">
-        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+    <section id="view-feed" class="hidden space-y-5">
+      <!-- Top Row: Today's Habits + Share a Check-in -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <!-- Today's Habits -->
+        <aside class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
           <div class="flex items-center justify-between mb-3">
             <h2 class="font-bold text-slate-900">Today's Habits</h2>
             <button id="btn-export-ics" class="text-xs font-semibold text-orange-600 hover:underline">Export .ics</button>
@@ -144,29 +145,7 @@
           <button id="btn-quick-add-habit" class="mt-4 w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
             + Manage Habits
           </button>
-        </div>
-      </aside>
-
-      <!-- Main Feed -->
-      <div class="md:col-span-2 space-y-5">
-        <!-- Weekly Mini-Recap Card -->
-        <div id="weekly-recap-card" class="bg-gradient-to-r from-orange-500 to-amber-500 rounded-3xl p-5 text-white shadow-sm">
-          <h2 class="text-sm font-bold uppercase tracking-wide opacity-90 mb-3">This Week's Recap</h2>
-          <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
-              <p id="recap-checkins" class="text-2xl font-extrabold">0</p>
-              <p class="text-[11px] opacity-90">Check-ins</p>
-            </div>
-            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
-              <p id="recap-streak" class="text-2xl font-extrabold">0 🔥</p>
-              <p class="text-[11px] opacity-90">Best Streak</p>
-            </div>
-            <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
-              <p id="recap-cheerleader" class="text-sm font-bold truncate pt-1">—</p>
-              <p class="text-[11px] opacity-90">Top Cheer</p>
-            </div>
-          </div>
-        </div>
+        </aside>
 
         <!-- Check-in Composer -->
         <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
@@ -190,10 +169,29 @@
             </div>
           </form>
         </div>
-
-        <!-- Feed List -->
-        <div id="feed-list" class="space-y-4"></div>
       </div>
+
+      <!-- Weekly Mini-Recap Card -->
+      <div id="weekly-recap-card" class="bg-gradient-to-r from-orange-500 to-amber-500 rounded-3xl p-5 text-white shadow-sm">
+        <h2 class="text-sm font-bold uppercase tracking-wide opacity-90 mb-3">This Week's Recap</h2>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+            <p id="recap-checkins" class="text-2xl font-extrabold">0</p>
+            <p class="text-[11px] opacity-90">Check-ins</p>
+          </div>
+          <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+            <p id="recap-streak" class="text-2xl font-extrabold">0 🔥</p>
+            <p class="text-[11px] opacity-90">Best Streak</p>
+          </div>
+          <div class="bg-white/15 backdrop-blur rounded-2xl p-3">
+            <p id="recap-cheerleader" class="text-sm font-bold truncate pt-1">—</p>
+            <p class="text-[11px] opacity-90">Most Cheered</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feed List -->
+      <div id="feed-list" class="space-y-4"></div>
     </section>
 
     <!-- PROFILE & HABIT BUILDER VIEW -->
@@ -325,7 +323,14 @@
     let selectedMood = "";
     let activeTimers = {};
     let timerIntervals = {};
+    let pendingSignupName = null;
     const MILESTONES = [3, 7, 14, 30, 100];
+
+    function clearAllTimers() {
+      Object.keys(timerIntervals).forEach((k) => clearInterval(timerIntervals[k]));
+      timerIntervals = {};
+      activeTimers = {};
+    }
 
     // Register Service Worker
     if ("serviceWorker" in navigator) {
@@ -578,6 +583,7 @@
     };
 
     document.getElementById("btn-signout").onclick = async () => {
+      clearAllTimers();
       if (unsubscribeFeed) {
         unsubscribeFeed();
         unsubscribeFeed = null;
@@ -616,8 +622,12 @@
       const topCheer = Object.entries(reactTotals).sort((a, b) => b[1] - a[1])[0];
       document.getElementById("recap-cheerleader").textContent = topCheer && topCheer[1] > 0 ? topCheer[0] : "—";
 
+      const prevSelectedHabit = habitSelect.value;
       habitSelect.innerHTML = `<option value="">General Update</option>` +
         (currentProfile.habits || []).map((h) => `<option value="${escapeHtml(h.title)}">${escapeHtml(h.title)}</option>`).join("");
+      if (prevSelectedHabit && Array.from(habitSelect.options).some((o) => o.value === prevSelectedHabit)) {
+        habitSelect.value = prevSelectedHabit;
+      }
 
       if (!currentProfile.habits || currentProfile.habits.length === 0) {
         habitsList.innerHTML = `<p class="text-xs text-slate-400">No habits yet. Tap "Manage Habits" to add your first one!</p>`;
@@ -625,7 +635,8 @@
         habitsList.innerHTML = currentProfile.habits.map((h, i) => {
           const done = h.lastCompleted === today;
           const badge = getMilestoneBadge(h.streak || 0);
-          const remaining = activeTimers[i];
+          const timerState = activeTimers[i];
+          const remaining = timerState ? Math.max(0, Math.ceil((timerState.endTime - Date.now()) / 1000)) : undefined;
           const canFreeze = !done && (currentProfile.freezeTokens || 0) > 0 && (h.streak || 0) > 0;
           return `
             <div class="p-3 rounded-2xl border space-y-2 ${done ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"}">
@@ -657,9 +668,17 @@
             const h = currentProfile.habits[idx];
             const yesterday = getYesterdayKey();
             if (h.lastCompleted === today) {
-              h.lastCompleted = h.previousCompleted || null;
-              h.streak = Math.max(0, (h.streak || 1) - 1);
+              if (h.frozenOn === today) {
+                currentProfile.freezeTokens = Math.min(2, (currentProfile.freezeTokens || 0) + 1);
+                h.frozenOn = null;
+                h.lastCompleted = h.previousCompleted || null;
+                showToast(`🧊 Freeze token refunded for "${h.title}".`, "info");
+              } else {
+                h.lastCompleted = h.previousCompleted || null;
+                h.streak = Math.max(0, (h.streak || 1) - 1);
+              }
             } else {
+              h.frozenOn = null;
               h.previousCompleted = h.lastCompleted || null;
               const wasYesterday = h.lastCompleted === yesterday;
               h.lastCompleted = today;
@@ -688,6 +707,7 @@
             currentProfile.freezeTokens -= 1;
             h.previousCompleted = h.lastCompleted || null;
             h.lastCompleted = today;
+            h.frozenOn = today;
             showToast(`🧊 Freeze token used on "${h.title}". Streak saved!`, "success");
             await saveProfileData();
             renderFeedView();
@@ -706,25 +726,40 @@
               return;
             }
             const mins = parseTimerMinutes(h.goal);
-            activeTimers[idx] = mins * 60;
+            activeTimers[idx] = { endTime: Date.now() + mins * 60000, mins };
             showToast(`Focus timer started (${mins} min) for "${h.title}".`);
             timerIntervals[idx] = setInterval(async () => {
-              activeTimers[idx] -= 1;
-              if (activeTimers[idx] <= 0) {
-                clearInterval(timerIntervals[idx]);
-                delete timerIntervals[idx];
-                delete activeTimers[idx];
-                const todayKey = getTodayKey();
-                if (h.lastCompleted !== todayKey) {
-                  h.previousCompleted = h.lastCompleted || null;
-                  h.lastCompleted = todayKey;
-                  h.streak = (h.streak || 0) + 1;
-                  await saveProfileData();
+              const state = activeTimers[idx];
+              if (!state) return;
+              const secsLeft = Math.max(0, Math.ceil((state.endTime - Date.now()) / 1000));
+              const liveBtn = document.querySelector(`[data-timer-habit="${idx}"]`);
+              if (secsLeft > 0) {
+                if (liveBtn) liveBtn.textContent = `⏱ ${formatTimer(secsLeft)}`;
+                return;
+              }
+              clearInterval(timerIntervals[idx]);
+              delete timerIntervals[idx];
+              delete activeTimers[idx];
+              const todayKey = getTodayKey();
+              const yesterdayKey = getYesterdayKey();
+              const targetHabit = currentProfile.habits[idx];
+              if (targetHabit && targetHabit.lastCompleted !== todayKey) {
+                targetHabit.frozenOn = null;
+                targetHabit.previousCompleted = targetHabit.lastCompleted || null;
+                const wasYesterday = targetHabit.lastCompleted === yesterdayKey;
+                targetHabit.lastCompleted = todayKey;
+                targetHabit.streak = wasYesterday ? (targetHabit.streak || 0) + 1 : 1;
+                if (targetHabit.streak % 7 === 0 && (currentProfile.freezeTokens || 0) < 2) {
+                  currentProfile.freezeTokens = (currentProfile.freezeTokens || 0) + 1;
+                  showToast("Earned 1 🧊 Streak Freeze Token!", "success");
                 }
-                document.getElementById("checkin-habit").value = h.title;
-                document.getElementById("checkin-note").value = `Finished my ${mins}-min focus session for ${h.title}!`;
+                await saveProfileData();
+              }
+              if (targetHabit) {
+                document.getElementById("checkin-habit").value = targetHabit.title;
+                document.getElementById("checkin-note").value = `Finished my ${state.mins}-min focus session for ${targetHabit.title}!`;
                 launchConfetti();
-                showToast(`Timer done! "${h.title}" checked off!`, "success");
+                showToast(`Timer done! "${targetHabit.title}" checked off!`, "success");
               }
               if (!document.getElementById("view-feed").classList.contains("hidden")) {
                 renderFeedView();
@@ -797,15 +832,24 @@
           const kind = btn.dataset.react;
           const post = feedPosts.find((x, i) => (x.id || String(i)) === postId);
           if (!post) return;
+          const myUid = isLocalMode ? "local" : currentUser?.uid;
+          const reactKey = `${myUid}_${kind}`;
+          if (Array.isArray(post.reactedBy) && post.reactedBy.includes(reactKey)) {
+            showToast("You already reacted to this post!", "info");
+            return;
+          }
           if (isLocalMode || !post.id) {
             post.reactions = post.reactions || { fire: 0, clap: 0 };
             post.reactions[kind] = (post.reactions[kind] || 0) + 1;
+            post.reactedBy = post.reactedBy || [];
+            post.reactedBy.push(reactKey);
             saveLocalFeed();
             renderFeedView();
           } else {
             try {
               await updateDoc(doc(db, "checkins", post.id), {
-                [`reactions.${kind}`]: increment(1)
+                [`reactions.${kind}`]: increment(1),
+                reactedBy: arrayUnion(reactKey)
               });
               const emoji = kind === "fire" ? "🔥" : "👏";
               await sendNotificationDoc(
@@ -925,6 +969,12 @@
     function renderProfileView() {
       document.getElementById("profile-name").value = currentProfile.name || "";
       document.getElementById("profile-bio").value = currentProfile.bio || "";
+      const notifBtnEl = document.getElementById("btn-enable-notifications");
+      if (notifBtnEl) {
+        const hasToken = Boolean(currentProfile.fcmToken) || (Array.isArray(currentProfile.fcmTokens) && currentProfile.fcmTokens.length > 0);
+        const granted = ("Notification" in window) && Notification.permission === "granted";
+        notifBtnEl.textContent = (hasToken && granted) ? "🔔 Reminders Enabled" : "🔔 Enable Reminders";
+      }
       const list = document.getElementById("profile-habits-list");
       if (!currentProfile.habits || currentProfile.habits.length === 0) {
         list.innerHTML = `<p class="text-xs text-slate-400">No habits added yet.</p>`;
@@ -963,6 +1013,7 @@
       list.querySelectorAll("[data-remove-habit]").forEach((btn) => {
         btn.onclick = async () => {
           const idx = Number(btn.dataset.removeHabit);
+          clearAllTimers();
           if (editingHabitIndex === idx) {
             editingHabitIndex = null;
             document.getElementById("habit-form").reset();
@@ -970,6 +1021,8 @@
             document.getElementById("habit-form-title").textContent = "Add a New Habit";
             document.getElementById("habit-submit-btn").textContent = "Add Habit";
             document.getElementById("habit-cancel-edit").classList.add("hidden");
+          } else if (editingHabitIndex !== null && idx < editingHabitIndex) {
+            editingHabitIndex -= 1;
           }
           currentProfile.habits.splice(idx, 1);
           await saveProfileData();
@@ -1063,20 +1116,25 @@
 
       try {
         if (authMode === "signup") {
+          pendingSignupName = displayName;
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await sendEmailVerification(cred.user);
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
           await setDoc(doc(db, "profiles", cred.user.uid), {
             name: displayName,
             bio: "",
             habits: [],
-            freezeTokens: 0
-          });
+            freezeTokens: 0,
+            timezone: tz
+          }, { merge: true });
+          pendingSignupName = null;
           showToast("Account created! Verification email sent.", "success");
         } else {
           await signInWithEmailAndPassword(auth, email, password);
           showToast("Signed in!", "success");
         }
       } catch (err) {
+        pendingSignupName = null;
         authError.textContent = err.message || "Authentication failed.";
         authError.classList.remove("hidden");
       }
@@ -1174,6 +1232,9 @@
           });
           if (token) {
             currentProfile.fcmToken = token;
+            const existingTokens = Array.isArray(currentProfile.fcmTokens) ? currentProfile.fcmTokens : [];
+            if (!existingTokens.includes(token)) existingTokens.push(token);
+            currentProfile.fcmTokens = existingTokens;
             await saveProfileData();
             notifBtn.textContent = "🔔 Reminders Enabled";
             showToast("Reminders enabled! You're all set.", "success");
@@ -1282,14 +1343,25 @@
 
       try {
         const snap = await getDoc(doc(db, "profiles", user.uid));
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
         if (snap.exists()) {
           currentProfile = snap.data();
+          if (!currentProfile.timezone) {
+            currentProfile.timezone = tz;
+            await setDoc(doc(db, "profiles", user.uid), { timezone: tz }, { merge: true });
+          }
         } else {
-          currentProfile = { name: user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
-          await setDoc(doc(db, "profiles", user.uid), currentProfile);
+          currentProfile = {
+            name: pendingSignupName || user.email.split("@")[0],
+            bio: "",
+            habits: [],
+            freezeTokens: 0,
+            timezone: tz
+          };
+          await setDoc(doc(db, "profiles", user.uid), currentProfile, { merge: true });
         }
       } catch {
-        currentProfile = { name: user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
+        currentProfile = { name: pendingSignupName || user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
       }
 
       if (unsubscribeFeed) unsubscribeFeed();

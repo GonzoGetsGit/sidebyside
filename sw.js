@@ -1,5 +1,5 @@
 // SidebySide Service Worker (sw.js)
-const CACHE_NAME = 'sidebyside-v4';
+const CACHE_NAME = 'sidebyside-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
           cached || fetch(req).then((response) => {
             cache.put(req, response.clone());
             return response;
-          })
+          }).catch(() => new Response('', { status: 503 }))
         )
       )
     );

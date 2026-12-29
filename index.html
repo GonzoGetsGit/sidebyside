@@ -280,7 +280,8 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import {
       getMessaging,
-      getToken
+      getToken,
+      onMessage
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
     // Verified Firebase configuration
@@ -302,6 +303,12 @@
     let messaging = null;
     try {
       messaging = getMessaging(app);
+      // Foreground push handler (shows a toast when the app is open)
+      onMessage(messaging, (payload) => {
+        const title = payload.notification?.title || "SidebySide";
+        const body = payload.notification?.body || "";
+        showToast(`${title}: ${body}`, "info");
+      });
     } catch (e) {
       console.warn("FCM not supported in this browser context:", e);
     }
@@ -501,10 +508,29 @@
         return;
       }
       try {
+        currentProfile.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
         await setDoc(doc(db, "profiles", currentUser.uid), currentProfile, { merge: true });
       } catch (err) {
         showToast("Could not save profile — check your connection.", "error");
         console.error(err);
+      }
+    }
+
+    async function sendNotificationDoc(toUid, type, title, body, postId = "") {
+      if (isLocalMode || !currentUser || !toUid || toUid === currentUser.uid) return;
+      try {
+        await addDoc(collection(db, "notifications"), {
+          toUid,
+          fromUid: currentUser.uid,
+          fromName: currentProfile.name || "Friend",
+          type,
+          title,
+          body,
+          postId,
+          createdAt: Date.now()
+        });
+      } catch (err) {
+        console.error("Failed to queue notification:", err);
       }
     }
 
@@ -731,7 +757,7 @@
               </div>
               <div class="flex items-center gap-2">
                 ${(p.uid !== (isLocalMode ? "local" : currentUser?.uid)) ? `
-                  <button data-nudge-author="${escapeHtml(p.author || "Friend")}" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold">👋 Nudge</button>
+                  <button data-nudge-author="${escapeHtml(p.author || "Friend")}" data-nudge-uid="${escapeHtml(p.uid || "")}" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold">👋 Nudge</button>
                 ` : ""}
                 ${(!isLocalMode && currentUser && p.uid === currentUser.uid) ? `
                   <button data-delete-post="${escapeHtml(postId)}" class="text-xs text-slate-400 hover:text-red-600">Delete</button>
@@ -781,6 +807,14 @@
               await updateDoc(doc(db, "checkins", post.id), {
                 [`reactions.${kind}`]: increment(1)
               });
+              const emoji = kind === "fire" ? "🔥" : "👏";
+              await sendNotificationDoc(
+                post.uid,
+                "reaction",
+                `${currentProfile.name || "A friend"} reacted ${emoji}`,
+                `To your check-in: "${post.note.slice(0, 60)}"`,
+                post.id
+              );
             } catch (err) {
               showToast("Could not add reaction — check your connection.", "error");
               console.error(err);
@@ -805,8 +839,16 @@
       });
 
       feedList.querySelectorAll("[data-nudge-author]").forEach((btn) => {
-        btn.onclick = () => {
-          showToast(`👋 Nudged ${btn.dataset.nudgeAuthor} to keep going!`, "success");
+        btn.onclick = async () => {
+          const author = btn.dataset.nudgeAuthor;
+          const toUid = btn.dataset.nudgeUid;
+          await sendNotificationDoc(
+            toUid,
+            "nudge",
+            `👋 ${currentProfile.name || "A friend"} nudged you!`,
+            "Time to check in on your habits today!"
+          );
+          showToast(`👋 Nudged ${author} to keep going!`, "success");
         };
       });
 
@@ -827,6 +869,13 @@
               await updateDoc(doc(db, "checkins", post.id), {
                 comments: arrayUnion(newComment)
               });
+              await sendNotificationDoc(
+                post.uid,
+                "comment",
+                `${currentProfile.name || "A friend"} cheered you on!`,
+                text,
+                post.id
+              );
             } catch (err) {
               showToast("Could not send quick reply.", "error");
               console.error(err);
@@ -855,6 +904,13 @@
               await updateDoc(doc(db, "checkins", post.id), {
                 comments: arrayUnion(newComment)
               });
+              await sendNotificationDoc(
+                post.uid,
+                "comment",
+                `${currentProfile.name || "A friend"} commented`,
+                text,
+                post.id
+              );
               input.value = "";
             } catch (err) {
               showToast("Could not post comment — check your connection.", "error");

@@ -17,10 +17,40 @@ self.addEventListener('install', (event) => {
   );
   self.skipWaiting();
 });
+
+// Activate Event: Clean up old caches (e.g., sidebyside-v1)
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+    })
+  );
+  self.clients.claim();
+});
+
 // Fetch Event: Network-First for HTML/navigation so updates appear right away,
+// Runtime cache for Tailwind CDN so styling works offline (#7),
 // Cache-First for static assets (icons, manifest) with network fallback.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.url.includes('cdn.tailwindcss.com')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) =>
+          cached || fetch(req).then((response) => {
+            cache.put(req, response.clone());
+            return response;
+          })
+        )
+      )
+    );
+    return;
+  }
+
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
       fetch(req)

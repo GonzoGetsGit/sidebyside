@@ -1,11 +1,11 @@
 // SidebySide Service Worker (sw.js)
-// Handles caching for offline use and future push notifications on iOS/Android.
-
-const CACHE_NAME = 'sidebyside-v1';
+const CACHE_NAME = 'sidebyside-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.jpeg',
+  './icon-512.jpeg'
 ];
 
 // Install Event: Cache core app files
@@ -17,26 +17,26 @@ self.addEventListener('install', (event) => {
   );
   self.skipWaiting();
 });
-
-// Activate Event: Clean up old caches
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      );
-    })
-  );
-  self.clients.claim();
-});
-
-// Fetch Event: Serve cached files when offline, otherwise fetch from network
+// Fetch Event: Network-First for HTML/navigation so updates appear right away,
+// Cache-First for static assets (icons, manifest) with network fallback.
 self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+    event.respondWith(
+      fetch(req)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          return response;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
+    caches.match(req).then((cachedResponse) => {
+      return cachedResponse || fetch(req);
     })
   );
 });

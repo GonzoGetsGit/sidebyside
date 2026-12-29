@@ -1250,6 +1250,29 @@
                     <div class="w-7 h-7 rounded-xl ${c.color || 'bg-zinc-800'} text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5">
                       <i class="fa-solid ${c.icon || 'fa-user'}"></i>
                     </div>
+                    <div class="bg-slate-50 rounded-2xl px-3 py-2 flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-slate-900">${escapeHtml(c.author)}</span>
+                        <span class="text-[10px] text-slate-400">${escapeHtml(c.timeLabel || 'Just now')}</span>
+                      </div>
+                      <p class="text-xs text-slate-700 mt-0.5 break-words">${escapeHtml(c.text)}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <form data-comment-form="${idx}" class="flex items-center gap-2 pt-1">
+              <input type="text" data-comment-input="${idx}" required maxlength="200" placeholder="Write a comment..."
+                class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-xs" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition shrink-0">
+                Reply
+              </button>
+            </form>
+          </div>
+        </article>
+      `}).join('');
+
       feedEl.querySelectorAll('[data-react-post]').forEach(b => b.onclick = async () => {
         const post = feedPosts[Number(b.dataset.reactPost)];
         const em = b.dataset.reactEmoji;
@@ -1316,11 +1339,13 @@
       const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
       currentProfile.habits.forEach((h, i) => {
         const rawTime = (h.timeSchedule && h.timeSchedule.mode === 'clock' && h.timeSchedule.slots[0]?.start) ? h.timeSchedule.slots[0].start.padStart(4, '0') : '0900';
+        const safeTitle = String(h.title || '').replace(/[\r\n]+/g, ' ').trim();
+        const safeDesc = String(`${h.frequency}${h.goal ? ' | Goal: ' + h.goal : ''}`).replace(/[\r\n]+/g, ' ').trim();
         lines.push('BEGIN:VEVENT');
         lines.push(`UID:sidebyside-${Date.now()}-${i}@local`);
         lines.push(`DTSTART:${dateStr}T${rawTime}00`);
-        lines.push(`SUMMARY:${h.title}`);
-        lines.push(`DESCRIPTION:${h.frequency}${h.goal ? ' | Goal: ' + h.goal : ''}`);
+        lines.push(`SUMMARY:${safeTitle}`);
+        lines.push(`DESCRIPTION:${safeDesc}`);
         lines.push('END:VEVENT');
       });
       lines.push('END:VCALENDAR');
@@ -1332,6 +1357,22 @@
       a.click();
       URL.revokeObjectURL(url);
       showToast('Downloaded sidebyside-habits.ics!', 'success');
+    }
+
+    // ---------- Event Listeners ----------
+    document.getElementById('tab-signin').onclick = () => {
+      authMode = 'signin';
+      document.getElementById('tab-signin').className = 'flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('tab-signup').className = 'flex-1 py-2 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-900 transition';
+      document.getElementById('auth-submit-btn').textContent = 'Sign In';
+    };
+    document.getElementById('tab-signup').onclick = () => {
+      authMode = 'signup';
+      document.getElementById('tab-signup').className = 'flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('tab-signin').className = 'flex-1 py-2 text-sm font-semibold rounded-xl text-slate-500 hover:text-slate-900 transition';
+      document.getElementById('auth-submit-btn').textContent = 'Create Account';
+    };
+
     document.getElementById('auth-form').onsubmit = async (e) => {
       e.preventDefault();
       const email = document.getElementById('auth-email').value.trim();
@@ -1572,31 +1613,6 @@
           showToast('Could not post check-in.', 'error');
         }
       }
-    };
-
-    document.getElementById('checkin-form').onsubmit = (e) => {
-      e.preventDefault();
-      const idx = document.getElementById('checkin-habit-select').value;
-      if (idx === '' || !currentProfile) { showToast('Select a habit to check in.', 'error'); return; }
-      const h = currentProfile.habits[Number(idx)];
-      feedPosts.unshift({
-        author: currentProfile.name,
-        color: currentProfile.color,
-        icon: currentProfile.icon,
-        habitTitle: h.title,
-        category: h.category,
-        frequency: h.frequency,
-        timeOfDay: h.timeOfDay,
-        goal: h.goal,
-        note: document.getElementById('checkin-note').value.trim(),
-        timeLabel: 'Just now',
-        reactions: {},
-        comments: []
-      });
-      document.getElementById('checkin-note').value = '';
-      saveLocalData();
-      renderFeedView();
-      showToast('Check-in posted!', 'success');
     };
 
     document.getElementById('btn-open-calendar-modal').onclick = () => document.getElementById('modal-calendar-sync').classList.remove('hidden');

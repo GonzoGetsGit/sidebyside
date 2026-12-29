@@ -1200,9 +1200,6 @@
       } catch {
         currentProfile = { name: user.email.split("@")[0], bio: "", habits: [], freezeTokens: 0 };
       }
-      } catch {
-        currentProfile = { name: user.email.split("@")[0], bio: "", habits: [] };
-      }
 
       if (unsubscribeFeed) unsubscribeFeed();
       const q = query(collection(db, "checkins"), orderBy("createdAt", "desc"), limit(50));

@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SidebySide — Social Habit Accountability</title>
+  <!-- iPhone & PWA Home Screen Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SidebySide" />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="apple-touch-icon" href="./icon-192.jpeg" />
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 min-h-screen antialiased">
+
+  <!-- Toast / Message Box (No alert() or confirm()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+  <!-- =========================================================
+       VIEW 1: ONBOARDING & AUTH
+  ========================================================== -->
+  <section id="view-onboarding" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+      <!-- Left Hero -->
+      <div class="space-y-6 text-center lg:text-left">
+        <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold">
+          <i class="fa-solid fa-people-arrows"></i>
+          <span>Social Habit Accountability</span>
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-zinc-900 leading-tight">
+          Build habits <span class="text-orange-600">SidebySide</span> with friends.
+        </h1>
+        <p class="text-zinc-600 text-base sm:text-lg leading-relaxed max-w-lg mx-auto lg:mx-0">
+          Create your profile, set custom schedules, track daily streaks, and cheer each other on in a shared accountability feed.
+        </p>
+        <div class="grid grid-cols-3 gap-3 max-w-md mx-auto lg:mx-0 pt-2">
+          <div class="bg-white rounded-2xl border border-zinc-200/80 p-3.5 shadow-sm">
+            <div class="text-orange-600 text-lg mb-1"><i class="fa-solid fa-calendar-check"></i></div>
+            <p class="text-xs font-bold text-zinc-800">Custom Schedules</p>
+            <p class="text-[11px] text-zinc-500">Daily to yearly</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-zinc-200/80 p-3.5 shadow-sm">
+            <div class="text-red-500 text-lg mb-1"><i class="fa-solid fa-fire"></i></div>
+            <p class="text-xs font-bold text-zinc-800">Live Streaks</p>
+            <p class="text-[11px] text-zinc-500">Stay consistent</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-zinc-200/80 p-3.5 shadow-sm">
+            <div class="text-amber-500 text-lg mb-1"><i class="fa-solid fa-hands-clapping"></i></div>
+            <p class="text-xs font-bold text-zinc-800">Friend Feed</p>
+            <p class="text-[11px] text-zinc-500">React &amp; encourage</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Auth Card -->
+      <div class="bg-white rounded-3xl border border-zinc-200/80 shadow-xl shadow-orange-100/60 p-6 sm:p-8 w-full max-w-md mx-auto">
+        <div class="flex rounded-2xl bg-zinc-100 p-1 mb-6">
+          <button id="tab-signin" type="button" class="flex-1 py-2 text-sm font-semibold rounded-xl bg-white text-zinc-900 shadow-sm transition">
+            Sign In
+          </button>
+          <button id="tab-signup" type="button" class="flex-1 py-2 text-sm font-semibold rounded-xl text-zinc-500 hover:text-zinc-900 transition">
+            Create Account
+          </button>
+        </div>
+
+        <form id="auth-form" class="space-y-4">
+          <div>
+            <label for="auth-email" class="block text-xs font-semibold text-zinc-600 mb-1.5">Email Address</label>
+            <input id="auth-email" type="email" required placeholder="you@example.com"
+              class="w-full px-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+          <div>
+            <label for="auth-password" class="block text-xs font-semibold text-zinc-600 mb-1.5">Password</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="••••••••"
+              class="w-full px-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+          <p id="auth-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl p-3"></p>
+          <button id="auth-submit-btn" type="submit"
+            class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm shadow-sm shadow-orange-200 transition">
+            Sign In
+          </button>
+        </form>
+
+        <div class="relative my-5">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-zinc-200"></div></div>
+          <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-zinc-400">or</span></div>
+        </div>
+
+        <button id="btn-local-mode" type="button"
+          class="w-full py-3 px-4 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-zinc-800 font-semibold text-sm transition flex items-center justify-center gap-2">
+          <i class="fa-regular fa-calendar text-orange-600"></i>
+          <span>Keep it local</span>
+        </button>
+        <p class="text-[11px] text-slate-400 text-center mt-2.5">
+          Stores your habits on this device and lets you export to your calendar.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 2: PROFILE CREATION / EDIT
+  ========================================================== -->
+  <section id="view-profile" class="hidden min-h-screen py-8 px-4 sm:px-6 fade-in">
+    <div class="max-w-2xl mx-auto space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">Set Up Your Profile</h2>
+          <p class="text-sm text-slate-500">Pick your avatar and add your new or ongoing habits.</p>
+        </div>
+        <button id="btn-profile-back" type="button" class="hidden px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          Back to Feed
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+        <!-- Avatar Picker -->
+        <div class="flex flex-col sm:flex-row items-center gap-5">
+          <div id="profile-avatar-preview" class="w-20 h-20 rounded-3xl bg-orange-600 text-white flex items-center justify-center text-3xl shadow-md shrink-0">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div class="space-y-3 w-full">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Avatar Color</p>
+              <div id="avatar-color-picker" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Avatar Icon</p>
+              <div id="avatar-icon-picker" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Basic Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="profile-name" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Display Name *</label>
+            <input id="profile-name" type="text" required maxlength="32" placeholder="e.g., Alex"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+          <div>
+            <label for="profile-bio" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Short Bio</label>
+            <input id="profile-bio" type="text" maxlength="80" placeholder="e.g., Training for a 5K & reading more"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+        </div>
+
+        <!-- Add Draft Habit Form -->
+        <div class="border-t border-slate-100 pt-6 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Your Habits</h3>
+            <p class="text-xs text-slate-500">Add one or more habits with custom schedules, times, and targets.</p>
+          </div>
+
+          <div class="bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-4">
+            <div>
+              <label for="profile-habit-title" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Habit Name *</label>
+              <input id="profile-habit-title" type="text" maxlength="48" placeholder="e.g., Morning walk"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+            </div>
+
+            <div id="profile-freq-builder-mount"></div>
+            <div id="profile-time-builder-mount"></div>
+            <div id="profile-goal-builder-mount"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="profile-habit-category" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Category</label>
+                <select id="profile-habit-category"
+                  class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm font-medium text-slate-700">
+                  <option value="Health">Health</option>
+                  <option value="Focus">Focus</option>
+                  <option value="Fitness">Fitness</option>
+                  <option value="Mindfulness">Mindfulness</option>
+                  <option value="Learning">Learning</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label for="profile-habit-notes" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Notes <span class="text-slate-400 font-normal">(optional)</span></label>
+                <input id="profile-habit-notes" type="text" maxlength="100" placeholder="Short motivation or reminder"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+              </div>
+            </div>
+
+            <button id="btn-add-draft-habit" type="button"
+              class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus"></i>
+              <span>Add Habit to Profile</span>
+            </button>
+          </div>
+
+          <div id="profile-draft-habits-list" class="space-y-2.5"></div>
+        </div>
+
+        <button id="btn-save-profile" type="button"
+          class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm shadow-sm shadow-orange-200 transition">
+          Save Profile &amp; Go to Feed
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 2B: KEEP IT LOCAL — CALENDAR SETUP (NO PROFILE)
+  ========================================================== -->
+  <section id="view-local-calendar" class="hidden min-h-screen py-8 px-4 sm:px-6 fade-in">
+    <div class="max-w-2xl mx-auto space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-hard-drive"></i> Local Only • No Account
+          </span>
+          <h2 class="text-2xl font-extrabold text-slate-900">Set Up Your Calendar</h2>
+          <p class="text-sm text-slate-500">Choose your operating system to connect your local habits without creating a profile.</p>
+        </div>
+        <button id="btn-local-cal-back" type="button" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          Back
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-5">
+        <div class="grid grid-cols-1 gap-3">
+          <!-- iOS Calendar -->
+          <button id="btn-os-ios" type="button" data-os-card="ios"
+            class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/30 flex items-center gap-4 text-left transition">
+            <div class="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-2xl shrink-0">
+              <i class="fa-brands fa-apple"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-bold text-slate-900">iOS Calendar (Apple Calendar)</p>
+              <p class="text-xs text-slate-500">Exports a standard <code>.ics</code> file that opens directly in the iPhone or iPad Calendar app.</p>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+          </button>
+
+          <!-- Android Calendar -->
+          <button id="btn-os-android" type="button" data-os-card="android"
+            class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 flex items-center gap-4 text-left transition">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-2xl shrink-0">
+              <i class="fa-brands fa-android"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-bold text-slate-900">Android Calendar (Google Calendar)</p>
+              <p class="text-xs text-slate-500">Opens your habits in Google Calendar or downloads an <code>.ics</code> file for any Android calendar app.</p>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+          </button>
+
+          <!-- Linux Calendar -->
+          <button id="btn-os-linux" type="button" data-os-card="linux"
+            class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-400 hover:bg-amber-50/30 flex items-center gap-4 text-left transition">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-2xl shrink-0">
+              <i class="fa-brands fa-linux"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-bold text-slate-900">Linux Calendar (Thunderbird / GNOME / Evolution)</p>
+              <p class="text-xs text-slate-500">Downloads an open-standard <code>.ics</code> file you can import into Thunderbird, GNOME Calendar, or KOrganizer.</p>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Selected OS Details & Actions -->
+        <div id="local-cal-os-details" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3 fade-in">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 id="local-cal-os-title" class="text-sm font-bold text-slate-900"></h3>
+              <p id="local-cal-os-steps" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-local-cal-action" type="button"
+              class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition flex items-center gap-2">
+              <i class="fa-regular fa-calendar-check"></i>
+              <span id="local-cal-action-label">Download .ics</span>
+            </button>
+            <button id="btn-local-cal-continue" type="button"
+              class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition flex items-center gap-2">
+              <span>Continue to Habits</span>
+              <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 3: SHARED HABIT FEED
+  ========================================================== -->
+  <section id="view-feed" class="hidden min-h-screen fade-in">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center text-sm shadow-sm">
+            <i class="fa-solid fa-people-arrows"></i>
+          </div>
+          <span class="font-extrabold text-zinc-900 tracking-tight">SidebySide</span>
+          <span id="mode-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold uppercase tracking-wider">Local Mode</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-edit-profile" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+            <i class="fa-solid fa-user-pen mr-1.5"></i>Profile
+          </button>
+          <button id="btn-signout" type="button" class="px-3.5 py-2 rounded-xl hover:bg-rose-50 text-xs font-semibold text-rose-600 transition">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Column: Profile Summary & Today's Habits -->
+      <aside class="lg:col-span-4 space-y-6">
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center gap-3.5">
+            <div id="sidebar-avatar" class="w-12 h-12 rounded-2xl bg-orange-600 text-white flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="sidebar-name" class="font-bold text-slate-900 text-sm truncate">User</h2>
+              <p id="sidebar-bio" class="text-xs text-slate-500 truncate"></p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <div class="bg-slate-50 rounded-2xl p-3 text-center">
+              <p id="stat-habits-count" class="text-lg font-extrabold text-slate-900">0</p>
+              <p class="text-[11px] font-medium text-slate-500">Active Habits</p>
+            </div>
+            <div class="bg-orange-50/70 rounded-2xl p-3 text-center">
+              <p id="stat-total-checkins" class="text-lg font-extrabold text-orange-600">0</p>
+              <p class="text-[11px] font-medium text-slate-500">Check-ins</p>
+            </div>
+          </div>
+          <button id="btn-open-calendar-modal" type="button"
+            class="mt-3 w-full py-2.5 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-semibold transition flex items-center justify-center gap-2">
+            <i class="fa-regular fa-calendar-plus"></i>
+            <span>Sync to Calendar</span>
+          </button>
+        </div>
+
+        <!-- Today's Habits Checklist -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Today's Habits</h3>
+              <p id="today-date-label" class="text-[11px] text-slate-400"></p>
+            </div>
+            <button id="btn-open-habit-modal" type="button"
+              class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus text-[10px]"></i>Add
+            </button>
+          </div>
+          <div id="sidebar-habits-list" class="space-y-2.5"></div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Check-in Composer & Shared Feed -->
+      <div class="lg:col-span-8 space-y-6">
+        <form id="checkin-form" class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm">Share a Check-in</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="checkin-habit-select"
+              class="sm:col-span-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm font-medium text-slate-700">
+              <option value="">Select a habit...</option>
+            </select>
+            <input id="checkin-note" type="text" maxlength="200" placeholder="Add a quick note for your friends (optional)..."
+              class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+          <div class="flex justify-end">
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm shadow-orange-200 transition flex items-center gap-2">
+              <i class="fa-solid fa-paper-plane text-xs"></i>
+              <span>Post Check-in</span>
+            </button>
+          </div>
+        </form>
+
+        <div id="feed-list" class="space-y-4"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- =========================================================
+       MODAL: ADD HABIT (FROM FEED VIEW)
+  ========================================================== -->
+  <div id="modal-add-habit" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 p-6 sm:p-7 my-8">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Add a New Habit</h3>
+          <p class="text-xs text-slate-500">Track a new habit and share progress with your circle.</p>
+        </div>
+        <button id="btn-close-habit-modal" type="button" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="modal-habit-form" class="space-y-4">
+        <div>
+          <label for="modal-habit-title" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Habit Name *</label>
+          <input id="modal-habit-title" type="text" required maxlength="48" placeholder="e.g., Read 20 pages"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+        </div>
+
+        <div id="modal-freq-builder-mount"></div>
+        <div id="modal-time-builder-mount"></div>
+        <div id="modal-goal-builder-mount"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="modal-habit-category" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Category</label>
+            <select id="modal-habit-category"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm font-medium text-slate-700">
+              <option value="Health">Health</option>
+              <option value="Focus">Focus</option>
+              <option value="Fitness">Fitness</option>
+              <option value="Mindfulness">Mindfulness</option>
+              <option value="Learning">Learning</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="modal-habit-notes" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Notes <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input id="modal-habit-notes" type="text" maxlength="100" placeholder="Short motivation or reminder"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-habit-modal" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm shadow-orange-200 transition">
+            Save Habit
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: CALENDAR SYNC (LOCAL MODE & EXPORT)
+  ========================================================== -->
+  <div id="modal-calendar-sync" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Connect Your Calendar</h3>
+          <p class="text-xs text-slate-500">Export your habits to the calendar app you use.</p>
+        </div>
+        <button id="btn-close-calendar-modal" type="button" class="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="space-y-2.5">
+        <button id="btn-cal-google" type="button" class="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50/40 flex items-center gap-3 text-left transition">
+          <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg"><i class="fa-brands fa-google"></i></span>
+          <div>
+            <p class="text-sm font-bold text-slate-900">Google Calendar</p>
+            <p class="text-xs text-slate-500">Open your next habit directly in Google Calendar</p>
+          </div>
+        </button>
+        <button id="btn-cal-ics" type="button" class="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50/40 flex items-center gap-3 text-left transition">
+          <span class="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center text-lg"><i class="fa-brands fa-apple"></i></span>
+          <div>
+            <p class="text-sm font-bold text-slate-900">Apple Calendar (.ics)</p>
+            <p class="text-xs text-slate-500">Download a file with all your habits</p>
+          </div>
+        </button>
+        <button id="btn-cal-outlook" type="button" class="w-full p-3.5 rounded-2xl border border-slate-200 hover:border-orange-300 hover:bg-orange-50/40 flex items-center gap-3 text-left transition">
+          <span class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg"><i class="fa-brands fa-microsoft"></i></span>
+          <div>
+            <p class="text-sm font-bold text-slate-900">Outlook Calendar</p>
+            <p class="text-xs text-slate-500">Download an .ics file to import into Outlook</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       APP LOGIC (FIREBASE AUTH & FIRESTORE + LOCAL MODE)
+  ========================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      addDoc,
+      updateDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      arrayUnion,
+      increment
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAFy3Rr_stgEVAL25-Wg48AJ9H_aAIbZY0",
+      authDomain: "sidebyside-d95a9.firebaseapp.com",
+      projectId: "sidebyside-d95a9",
+      storageBucket: "sidebyside-d95a9.firebasestorage.app",
+      messagingSenderId: "817542811493",
+      appId: "1:817542811493:web:c018e7f90de0da6f259b8c",
+      measurementId: "G-YYQMM8RWXC"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const db = getFirestore(firebaseApp);
+
+    // ---------- Constants ----------
+    const STORAGE_KEY_PROFILE = 'sidebyside_local_profile_v1';
+    const STORAGE_KEY_FEED = 'sidebyside_local_feed_v1';
+
+    const AVATAR_COLORS = [
+      { name: 'Energy Orange', cls: 'bg-orange-600' },
+      { name: 'Crimson', cls: 'bg-red-600' },
+      { name: 'Amber', cls: 'bg-amber-500' },
+      { name: 'Emerald', cls: 'bg-emerald-600' },
+      { name: 'Sky', cls: 'bg-sky-500' },
+      { name: 'Indigo', cls: 'bg-indigo-600' },
+      { name: 'Charcoal', cls: 'bg-zinc-900' }
+    ];
+
+    const AVATAR_ICONS = [
+      'fa-bolt', 'fa-fire', 'fa-leaf', 'fa-dumbbell', 'fa-book-open', 'fa-heart', 'fa-star', 'fa-sun'
+    ];
+
+    const CATEGORY_STYLES = {
+      Health: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      Focus: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      Fitness: 'bg-orange-50 text-orange-700 border-orange-200',
+      Mindfulness: 'bg-violet-50 text-violet-700 border-violet-200',
+      Learning: 'bg-sky-50 text-sky-700 border-sky-200',
+      Other: 'bg-slate-100 text-slate-700 border-slate-200'
+    };
+
+    const REACTION_OPTIONS = ['🎉', '🔥', '👏'];
+    const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ORDINALS = ['1st', '2nd', '3rd', '4th', 'Last'];
+
+    // 15-minute intervals without colons: 0000 to 2345
+    const TIME_OPTIONS_15M = [];
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 60; m += 15) {
+        TIME_OPTIONS_15M.push(String(h).padStart(2, '0') + String(m).padStart(2, '0'));
+      }
+    }
+
+    const GOAL_UNITS = ['pages', 'steps', 'reps', 'miles', 'km', 'glasses', 'items', 'Custom'];
+
+    // ---------- App State ----------
+    let authMode = 'signin';
+    let isLocalMode = true;
+    let currentUser = null;
+    let unsubscribeFeed = null;
+    let selectedColor = AVATAR_COLORS[0].cls;
+    let selectedIcon = AVATAR_ICONS[0];
+    let currentProfile = null;
+    let selectedLocalOS = null;
+    let draftHabits = [];
+    let feedPosts = [];
+
+    function subscribeToFeed() {
+      if (unsubscribeFeed) unsubscribeFeed();
+      const q = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'));
+      unsubscribeFeed = onSnapshot(q, (snapshot) => {
+        feedPosts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!isLocalMode) renderFeedView();
+      }, (err) => {
+        console.error('Feed listener error:', err);
+      });
+    }
+
+    async function saveProfileToCloud() {
+      if (isLocalMode || !currentUser || !currentProfile) {
+        saveLocalData();
+        return;
+      }
+      try {
+        await setDoc(doc(db, 'profiles', currentUser.uid), currentProfile);
+      } catch (err) {
+        console.error('Save profile error:', err);
+        showToast('Could not sync profile to cloud.', 'error');
+      }
+    }
+
+    // ---------- Helpers ----------
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white';
+      el.className = `${colors} px-4 py-3 rounded-2xl shadow-lg text-xs font-semibold pointer-events-auto fade-in`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatListWithAmpersand(items) {
+      if (!items.length) return '';
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return `${items[0]} & ${items[1]}`;
+      return `${items.slice(0, -1).join(', ')} & ${items[items.length - 1]}`;
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function showView(viewId) {
+      ['view-onboarding', 'view-profile', 'view-local-calendar', 'view-feed'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function loadLocalData() {
+      try {
+        const p = localStorage.getItem(STORAGE_KEY_PROFILE);
+        currentProfile = p ? JSON.parse(p) : null;
+        const f = localStorage.getItem(STORAGE_KEY_FEED);
+        feedPosts = f ? JSON.parse(f) : [];
+      } catch (e) {
+        currentProfile = null;
+        feedPosts = [];
+      }
+    }
+
+    function saveLocalData() {
+      try {
+        if (currentProfile) localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(currentProfile));
+        localStorage.setItem(STORAGE_KEY_FEED, JSON.stringify(feedPosts));
+      } catch (e) {
+        showToast('Could not save to browser storage.', 'error');
+      }
+    }
+
+    // ---------- Builder 1: Frequency ----------
+    function createDefaultFreqState() {
+      return {
+        interval: 'daily',
+        dailyTimes: 1,
+        weeklyMode: 'count',
+        weeklyCount: 3,
+        weeklyDays: ['Mon', 'Wed', 'Fri'],
+        biweeklyDays: [],
+        monthlyMode: 'count',
+        monthlyCount: 4,
+        monthlyNthRules: [{ nth: '1st', day: 'Mon' }],
+        yearlyMode: 'count',
+        yearlyCount: 12,
+        yearlyEveryMonths: 3,
+        yearlyMonths: ['Jan', 'Jul'],
+        yearlyMonthDay: 1,
+        yearlyDates: [{ month: 'Jan', day: 1 }],
+        yearlyCustomText: ''
+      };
+    }
+
+    function formatFrequencySummary(s) {
+      if (s.interval === 'daily') return s.dailyTimes <= 1 ? 'Daily (1x/day)' : `Daily (${s.dailyTimes}x/day)`;
+      if (s.interval === 'weekly') {
+        if (s.weeklyMode === 'count') return `${s.weeklyCount} day${s.weeklyCount === 1 ? '' : 's'}/week`;
+        if (s.weeklyMode === 'weekdays') return 'Weekdays (Mon–Fri)';
+        if (s.weeklyMode === 'weekends') return 'Weekends (Sat–Sun)';
+        if (s.weeklyMode === 'biweekly') return s.biweeklyDays.length ? `Biweekly (${formatListWithAmpersand(s.biweeklyDays)})` : 'Biweekly';
+        if (s.weeklyMode === 'specific') return s.weeklyDays.length ? `Weekly on ${formatListWithAmpersand(s.weeklyDays)}` : 'Weekly (pick days)';
+      }
+      if (s.interval === 'monthly') {
+        if (s.monthlyMode === 'count') return `${s.monthlyCount} day${s.monthlyCount === 1 ? '' : 's'}/month`;
+        const rules = s.monthlyNthRules.map(r => `${r.nth} ${r.day}`);
+        return `Monthly on the ${formatListWithAmpersand(rules)}`;
+      }
+      if (s.interval === 'yearly') {
+        if (s.yearlyMode === 'count') return `${s.yearlyCount} day${s.yearlyCount === 1 ? '' : 's'}/year`;
+        if (s.yearlyMode === 'everyMonths') return `Every ${s.yearlyEveryMonths} month${s.yearlyEveryMonths === 1 ? '' : 's'}`;
+        if (s.yearlyMode === 'specificMonths') return s.yearlyMonths.length ? `Yearly in ${formatListWithAmpersand(s.yearlyMonths)} (day ${s.yearlyMonthDay})` : 'Yearly (pick months)';
+        if (s.yearlyMode === 'specificDates') return `Yearly on ${formatListWithAmpersand(s.yearlyDates.map(d => `${d.month} ${d.day}`))}`;
+        return s.yearlyCustomText.trim() || 'Yearly (custom)';
+      }
+      return 'Daily';
+    }
+
+    function createFrequencyBuilder(mountId) {
+      const mount = document.getElementById(mountId);
+      let state = createDefaultFreqState();
+      if (!mount) {
+        return {
+          getValue: () => ({ frequency: formatFrequencySummary(state), frequencySchedule: JSON.parse(JSON.stringify(state)) }),
+          reset: () => { state = createDefaultFreqState(); }
+        };
+      }
+
+      function render() {
+        const preview = formatFrequencySummary(state);
+        mount.innerHTML = `
+          <div class="space-y-2.5 bg-white rounded-2xl border border-slate-200 p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Frequency</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[11px] font-semibold">${escapeHtml(preview)}</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+              ${['daily', 'weekly', 'monthly', 'yearly'].map(int => `
+                <button type="button" data-interval="${int}" class="py-1.5 text-xs font-semibold rounded-lg capitalize transition ${state.interval === int ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${int}</button>
+              `).join('')}
+            </div>
+            ${state.interval === 'daily' ? `
+              <div class="flex items-center gap-2 pt-1">
+                <label class="text-xs text-slate-600">Times per day:</label>
+                <input type="number" min="1" max="24" value="${state.dailyTimes}" data-field="dailyTimes" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" />
+              </div>
+            ` : ''}
+            ${state.interval === 'weekly' ? `
+              <div class="space-y-2 pt-1">
+                <div class="flex flex-wrap gap-1.5">
+                  ${[['count', 'X days/wk'], ['weekdays', 'Weekdays'], ['weekends', 'Weekends'], ['biweekly', 'Biweekly'], ['specific', 'Specific days']].map(([k, label]) => `
+                    <button type="button" data-wmode="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${state.weeklyMode === k ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">${label}</button>
+                  `).join('')}
+                </div>
+                ${state.weeklyMode === 'count' ? `
+                  <div class="flex items-center gap-2"><span class="text-xs text-slate-600">Days per week:</span><input type="number" min="1" max="7" value="${state.weeklyCount}" data-field="weeklyCount" class="w-16 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold" /></div>
+                ` : ''}
+                ${state.weeklyMode === 'specific' ? `
+                  <div class="flex flex-wrap gap-1">${DAYS_SHORT.map(d => `<button type="button" data-wday="${d}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${state.weeklyDays.includes(d) ? 'bg-orange-100 text-orange-700 border-orange-300' : 'bg-white text-slate-500 border-slate-200'}">${d}</button>`).join('')}</div>
+                ` : ''}
+                ${state.weeklyMode === 'biweekly' ? `
+                  <div class="flex flex-wrap gap-1">${DAYS_SHORT.map(d => `<button type="button" data-bwday="${d}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${state.biweeklyDays.includes(d) ? 'bg-orange-100 text-orange-700 border-orange-300' : 'bg-white text-slate-500 border-slate-200'}">${d}</button>`).join('')}</div>
+                ` : ''}
+              </div>
+            ` : ''}
+            ${state.interval === 'monthly' ? `
+              <div class="space-y-2 pt-1">
+                <div class="flex gap-1.5">
+                  <button type="button" data-mmode="count" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${state.monthlyMode === 'count' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">X days/month</button>
+                  <button type="button" data-mmode="nth" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${state.monthlyMode === 'nth' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">Every X day of week</button>
+                </div>
+                ${state.monthlyMode === 'count' ? `
+                  <div class="flex items-center gap-2"><span class="text-xs text-slate-600">Days per month:</span><input type="number" min="1" max="31" value="${state.monthlyCount}" data-field="monthlyCount" class="w-16 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold" /></div>
+                ` : `
+                  <div class="space-y-1.5">
+                    ${state.monthlyNthRules.map((r, i) => `
+                      <div class="flex items-center gap-2">
+                        <select data-nth-idx="${i}" data-nth-part="nth" class="px-2 py-1 rounded-lg border border-slate-200 text-xs">${ORDINALS.map(o => `<option ${r.nth === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+                        <select data-nth-idx="${i}" data-nth-part="day" class="px-2 py-1 rounded-lg border border-slate-200 text-xs">${DAYS_SHORT.map(d => `<option ${r.day === d ? 'selected' : ''}>${d}</option>`).join('')}</select>
+                        ${state.monthlyNthRules.length > 1 ? `<button type="button" data-remove-nth="${i}" class="text-rose-500 text-xs font-bold px-1.5">×</button>` : ''}
+                      </div>
+                    `).join('')}
+                    <button type="button" data-add-nth="1" class="text-[11px] font-semibold text-orange-600 hover:underline">+ Add another day of week</button>
+                  </div>
+                `}
+              </div>
+            ` : ''}
+            ${state.interval === 'yearly' ? `
+              <div class="space-y-2 pt-1">
+                <div class="flex flex-wrap gap-1.5">
+                  ${[['count', 'X days/yr'], ['everyMonths', 'Every X mo'], ['specificMonths', 'Specific months'], ['specificDates', 'Specific dates'], ['custom', 'Custom']].map(([k, l]) => `
+                    <button type="button" data-ymode="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${state.yearlyMode === k ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">${l}</button>
+                  `).join('')}
+                </div>
+                ${state.yearlyMode === 'count' ? `<input type="number" min="1" max="365" value="${state.yearlyCount}" data-field="yearlyCount" class="w-20 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold" />` : ''}
+                ${state.yearlyMode === 'everyMonths' ? `
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs text-slate-600">Every</span>
+                    <input type="number" min="1" max="12" value="${state.yearlyEveryMonths}" data-field="yearlyEveryMonths" class="w-16 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold" />
+                    <span class="text-xs text-slate-600">month(s)</span>
+                    <button type="button" data-preset-mo="3" class="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-semibold">Quarterly</button>
+                    <button type="button" data-preset-mo="6" class="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-semibold">Semi-Annual</button>
+                  </div>
+                ` : ''}
+                ${state.yearlyMode === 'specificMonths' ? `
+                  <div class="space-y-1.5">
+                    <div class="flex flex-wrap gap-1">${MONTHS_SHORT.map(m => `<button type="button" data-ymonth="${m}" class="px-2 py-0.5 rounded text-[11px] font-semibold border ${state.yearlyMonths.includes(m) ? 'bg-orange-100 text-orange-700 border-orange-300' : 'bg-white text-slate-500 border-slate-200'}">${m}</button>`).join('')}</div>
+                    <div class="flex items-center gap-2"><span class="text-xs text-slate-600">Day of month:</span><input type="number" min="1" max="31" value="${state.yearlyMonthDay}" data-field="yearlyMonthDay" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs" /></div>
+                  </div>
+                ` : ''}
+                ${state.yearlyMode === 'specificDates' ? `
+                  <div class="space-y-1.5">
+                    ${state.yearlyDates.map((d, i) => `
+                      <div class="flex items-center gap-2">
+                        <select data-yd-idx="${i}" data-yd-part="month" class="px-2 py-1 rounded-lg border border-slate-200 text-xs">${MONTHS_SHORT.map(m => `<option ${d.month === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+                        <input type="number" min="1" max="31" value="${d.day}" data-yd-idx="${i}" data-yd-part="day" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs" />
+                        ${state.yearlyDates.length > 1 ? `<button type="button" data-remove-yd="${i}" class="text-rose-500 text-xs font-bold px-1.5">×</button>` : ''}
+                      </div>
+                    `).join('')}
+                    <button type="button" data-add-yd="1" class="text-[11px] font-semibold text-orange-600 hover:underline">+ Add another date</button>
+                  </div>
+                ` : ''}
+                ${state.yearlyMode === 'custom' ? `<input type="text" placeholder="e.g., Every spring equinox" value="${escapeHtml(state.yearlyCustomText)}" data-field="yearlyCustomText" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        mount.querySelectorAll('[data-interval]').forEach(b => b.onclick = () => { state.interval = b.dataset.interval; render(); });
+        mount.querySelectorAll('[data-wmode]').forEach(b => b.onclick = () => { state.weeklyMode = b.dataset.wmode; render(); });
+        mount.querySelectorAll('[data-wday]').forEach(b => b.onclick = () => {
+          const d = b.dataset.wday;
+          state.weeklyDays = state.weeklyDays.includes(d) ? state.weeklyDays.filter(x => x !== d) : [...state.weeklyDays, d];
+          render();
+        });
+        mount.querySelectorAll('[data-bwday]').forEach(b => b.onclick = () => {
+          const d = b.dataset.bwday;
+          state.biweeklyDays = state.biweeklyDays.includes(d) ? state.biweeklyDays.filter(x => x !== d) : [...state.biweeklyDays, d];
+          render();
+        });
+        mount.querySelectorAll('[data-mmode]').forEach(b => b.onclick = () => { state.monthlyMode = b.dataset.mmode; render(); });
+        mount.querySelectorAll('[data-add-nth]').forEach(b => b.onclick = () => { state.monthlyNthRules.push({ nth: '1st', day: 'Mon' }); render(); });
+        mount.querySelectorAll('[data-remove-nth]').forEach(b => b.onclick = () => { state.monthlyNthRules.splice(Number(b.dataset.removeNth), 1); render(); });
+        mount.querySelectorAll('[data-nth-idx]').forEach(el => el.onchange = () => { state.monthlyNthRules[Number(el.dataset.nthIdx)][el.dataset.nthPart] = el.value; render(); });
+        mount.querySelectorAll('[data-ymode]').forEach(b => b.onclick = () => { state.yearlyMode = b.dataset.ymode; render(); });
+        mount.querySelectorAll('[data-preset-mo]').forEach(b => b.onclick = () => { state.yearlyEveryMonths = Number(b.dataset.presetMo); render(); });
+        mount.querySelectorAll('[data-ymonth]').forEach(b => b.onclick = () => {
+          const m = b.dataset.ymonth;
+          state.yearlyMonths = state.yearlyMonths.includes(m) ? state.yearlyMonths.filter(x => x !== m) : [...state.yearlyMonths, m];
+          render();
+        });
+        mount.querySelectorAll('[data-add-yd]').forEach(b => b.onclick = () => { state.yearlyDates.push({ month: 'Jun', day: 15 }); render(); });
+        mount.querySelectorAll('[data-remove-yd]').forEach(b => b.onclick = () => { state.yearlyDates.splice(Number(b.dataset.removeYd), 1); render(); });
+        mount.querySelectorAll('[data-yd-idx]').forEach(el => el.onchange = () => {
+          const idx = Number(el.dataset.ydIdx);
+          state.yearlyDates[idx][el.dataset.ydPart] = el.dataset.ydPart === 'day' ? Math.max(1, Math.min(31, Number(el.value) || 1)) : el.value;
+          render();
+        });
+        mount.querySelectorAll('[data-field]').forEach(el => el.onchange = () => {
+          const f = el.dataset.field;
+          state[f] = f === 'yearlyCustomText' ? el.value : Math.max(1, Number(el.value) || 1);
+          render();
+        });
+      }
+
+      render();
+      return {
+        getValue: () => ({ frequency: formatFrequencySummary(state), frequencySchedule: JSON.parse(JSON.stringify(state)) }),
+        reset: () => { state = createDefaultFreqState(); render(); }
+      };
+    }
+
+    // ---------- Builder 2: Time of Day (15m intervals, no colons, manual entry) ----------
+    function createDefaultTimeState() {
+      return { mode: 'anytime', slots: [{ start: '0730', end: '' }] };
+    }
+
+    function formatTimeSummary(s) {
+      if (s.mode === 'anytime') return 'Anytime';
+      const parts = s.slots.filter(sl => sl.start.trim()).map(sl => sl.end.trim() ? `${sl.start}–${sl.end}` : sl.start);
+      return parts.length ? parts.join(', ') : 'Anytime';
+    }
+
+    function createTimeBuilder(mountId) {
+      const mount = document.getElementById(mountId);
+      const datalistId = `${mountId}-time-options`;
+      let state = createDefaultTimeState();
+      if (!mount) {
+        return {
+          getValue: () => ({ timeOfDay: formatTimeSummary(state), timeSchedule: JSON.parse(JSON.stringify(state)) }),
+          reset: () => { state = createDefaultTimeState(); }
+        };
+      }
+
+      function render() {
+        mount.innerHTML = `
+          <div class="space-y-2.5 bg-white rounded-2xl border border-slate-200 p-3.5">
+            <datalist id="${datalistId}">
+              ${TIME_OPTIONS_15M.map(t => `<option value="${t}"></option>`).join('')}
+            </datalist>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Time of Day</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">${escapeHtml(formatTimeSummary(state))}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" data-tmode="anytime" class="px-3 py-1 rounded-lg text-[11px] font-semibold border ${state.mode === 'anytime' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">Anytime / Flexible</button>
+              <button type="button" data-tmode="clock" class="px-3 py-1 rounded-lg text-[11px] font-semibold border ${state.mode === 'clock' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">Time of Day</button>
+            </div>
+            ${state.mode === 'clock' ? `
+              <div class="space-y-2 pt-1">
+                ${state.slots.map((sl, i) => `
+                  <div class="flex items-center gap-2">
+                    <div class="relative" data-time-combo="${i}-start">
+                      <div class="flex items-center rounded-lg border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-orange-500/30">
+                        <input type="text" inputmode="numeric" maxlength="4" placeholder="0730" value="${escapeHtml(sl.start)}" data-ts-idx="${i}" data-ts-part="start" autocomplete="off" class="w-20 px-2.5 py-1.5 text-xs font-semibold bg-transparent focus:outline-none rounded-l-lg" />
+                        <button type="button" data-ts-toggle="${i}-start" class="px-1.5 py-1.5 text-slate-400 hover:text-slate-700 text-[10px]" aria-label="Show time options">
+                          <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                      </div>
+                      <div data-ts-menu="${i}-start" class="hidden absolute left-0 top-full mt-1 w-28 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1"></div>
+                    </div>
+                    <span class="text-xs text-slate-400">to</span>
+                    <div class="relative" data-time-combo="${i}-end">
+                      <div class="flex items-center rounded-lg border border-slate-200 bg-white focus-within:ring-2 focus-within:ring-orange-500/30">
+                        <input type="text" inputmode="numeric" maxlength="4" placeholder="Optional" value="${escapeHtml(sl.end)}" data-ts-idx="${i}" data-ts-part="end" autocomplete="off" class="w-20 px-2.5 py-1.5 text-xs bg-transparent focus:outline-none rounded-l-lg" />
+                        <button type="button" data-ts-toggle="${i}-end" class="px-1.5 py-1.5 text-slate-400 hover:text-slate-700 text-[10px]" aria-label="Show time options">
+                          <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                      </div>
+                      <div data-ts-menu="${i}-end" class="hidden absolute left-0 top-full mt-1 w-28 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1"></div>
+                    </div>
+                    ${state.slots.length > 1 ? `<button type="button" data-remove-ts="${i}" class="text-rose-500 text-xs font-bold px-1.5">×</button>` : ''}
+                  </div>
+                `).join('')}
+                <button type="button" data-add-ts="1" class="text-[11px] font-semibold text-orange-600 hover:underline">+ Add another time</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+        mount.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => { state.mode = b.dataset.tmode; render(); });
+        mount.querySelectorAll('[data-add-ts]').forEach(b => b.onclick = () => { state.slots.push({ start: '2000', end: '' }); render(); });
+        mount.querySelectorAll('[data-remove-ts]').forEach(b => b.onclick = () => { state.slots.splice(Number(b.dataset.removeTs), 1); render(); });
+
+        function populateMenu(key, filterText) {
+          const menu = mount.querySelector(`[data-ts-menu="${key}"]`);
+          if (!menu) return;
+          const clean = String(filterText || '').replace(/[^0-9]/g, '');
+          const total = TIME_OPTIONS_15M.length; // 96 intervals (15m each)
+
+          let centerIdx = 0;
+          if (clean.length > 0) {
+            const hh = clean.length >= 3 ? parseInt(clean.slice(0, clean.length - 2), 10) : parseInt(clean, 10);
+            const mm = clean.length >= 3 ? parseInt(clean.slice(-2), 10) : 0;
+            const targetMins = ((Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0)) % 1440;
+            centerIdx = Math.round(targetMins / 15) % total;
+          }
+
+          const half = Math.floor(total / 2);
+          const ordered = [];
+          for (let offset = -half; offset < total - half; offset++) {
+            const idxWrap = (centerIdx + offset + total) % total;
+            ordered.push({ time: TIME_OPTIONS_15M[idxWrap], isCenter: offset === 0 });
+          }
+
+          const [idxStr, part] = key.split('-');
+          const idx = Number(idxStr);
+          const currentVal = state.slots[idx][part];
+
+          menu.innerHTML = ordered.map(({ time, isCenter }) => `
+            <button type="button" data-ts-pick="${key}" data-ts-val="${time}" data-ts-center="${isCenter ? '1' : '0'}" class="w-full text-left px-3 py-1.5 text-xs hover:bg-orange-50 hover:text-orange-700 font-medium transition ${currentVal === time ? 'bg-orange-50 text-orange-700 font-bold' : 'text-slate-700'}">${time}</button>
+          `).join('');
+
+          menu.querySelectorAll('[data-ts-pick]').forEach(btn => {
+            btn.onmousedown = (e) => {
+              e.preventDefault();
+              state.slots[idx][part] = btn.dataset.tsVal;
+              render();
+            };
+          });
+
+          const centerBtn = menu.querySelector('[data-ts-center="1"]');
+          if (centerBtn) {
+            requestAnimationFrame(() => {
+              menu.scrollTop = centerBtn.offsetTop - (menu.clientHeight / 2) + (centerBtn.clientHeight / 2);
+            });
+          }
+        }
+
+        function closeAllMenus() {
+          mount.querySelectorAll('[data-ts-menu]').forEach(m => m.classList.add('hidden'));
+        }
+
+        mount.querySelectorAll('[data-ts-toggle]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const key = btn.dataset.tsToggle;
+            const menu = mount.querySelector(`[data-ts-menu="${key}"]`);
+            const wasHidden = menu.classList.contains('hidden');
+            closeAllMenus();
+            if (wasHidden) {
+              const [idxStr, part] = key.split('-');
+              populateMenu(key, '');
+              menu.classList.remove('hidden');
+              const input = mount.querySelector(`[data-ts-idx="${idxStr}"][data-ts-part="${part}"]`);
+              if (input) input.focus();
+            }
+          };
+        });
+
+        mount.querySelectorAll('[data-ts-idx]').forEach(el => {
+          const key = `${el.dataset.tsIdx}-${el.dataset.tsPart}`;
+          el.onfocus = () => {
+            closeAllMenus();
+            populateMenu(key, el.value);
+            const menu = mount.querySelector(`[data-ts-menu="${key}"]`);
+            if (menu) menu.classList.remove('hidden');
+          };
+          el.oninput = () => {
+            el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+            state.slots[Number(el.dataset.tsIdx)][el.dataset.tsPart] = el.value;
+            populateMenu(key, el.value);
+            const menu = mount.querySelector(`[data-ts-menu="${key}"]`);
+            if (menu) menu.classList.remove('hidden');
+          };
+          el.onblur = () => {
+            setTimeout(() => {
+              const menu = mount.querySelector(`[data-ts-menu="${key}"]`);
+              if (menu) menu.classList.add('hidden');
+              render();
+            }, 120);
+          };
+        });
+      }
+
+      render();
+      return {
+        getValue: () => ({ timeOfDay: formatTimeSummary(state), timeSchedule: JSON.parse(JSON.stringify(state)) }),
+        reset: () => { state = createDefaultTimeState(); render(); }
+      };
+    }
+
+    // ---------- Builder 3: Target / Goal (None or Set Amount only) ----------
+    function createDefaultGoalState() {
+      return { mode: 'none', amount: 10, unit: 'pages', customUnit: '' };
+    }
+
+    function formatGoalSummary(s) {
+      if (s.mode === 'none') return '';
+      const u = s.unit === 'Custom' ? (s.customUnit.trim() || 'units') : s.unit;
+      return `${s.amount} ${u}`;
+    }
+
+    function createGoalBuilder(mountId) {
+      const mount = document.getElementById(mountId);
+      let state = createDefaultGoalState();
+      if (!mount) {
+        return {
+          getValue: () => ({ goal: formatGoalSummary(state), goalTarget: JSON.parse(JSON.stringify(state)) }),
+          reset: () => { state = createDefaultGoalState(); }
+        };
+      }
+
+      function render() {
+        const preview = formatGoalSummary(state);
+        mount.innerHTML = `
+          <div class="space-y-2.5 bg-white rounded-2xl border border-slate-200 p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Target / Goal</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">${escapeHtml(preview || 'None')}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" data-gmode="none" class="px-3 py-1 rounded-lg text-[11px] font-semibold border ${state.mode === 'none' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">None</button>
+              <button type="button" data-gmode="amount" class="px-3 py-1 rounded-lg text-[11px] font-semibold border ${state.mode === 'amount' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">Set Amount</button>
+            </div>
+            ${state.mode === 'amount' ? `
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <input type="number" min="1" value="${state.amount}" data-gfield="amount" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" />
+                <select data-gfield="unit" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold">${GOAL_UNITS.map(u => `<option ${state.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+                ${state.unit === 'Custom' ? `<input type="text" placeholder="Unit name" value="${escapeHtml(state.customUnit)}" data-gfield="customUnit" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        mount.querySelectorAll('[data-gmode]').forEach(b => b.onclick = () => { state.mode = b.dataset.gmode; render(); });
+        mount.querySelectorAll('[data-gfield]').forEach(el => el.onchange = () => {
+          const f = el.dataset.gfield;
+          state[f] = f === 'amount' ? Math.max(1, Number(el.value) || 1) : el.value;
+          render();
+        });
+      }
+
+      render();
+      return {
+        getValue: () => ({ goal: formatGoalSummary(state), goalTarget: JSON.parse(JSON.stringify(state)) }),
+        reset: () => { state = createDefaultGoalState(); render(); }
+      };
+    }
+
+    // ---------- Initialize Builders ----------
+    const profileFreqBuilder = createFrequencyBuilder('profile-freq-builder-mount');
+    const profileTimeBuilder = createTimeBuilder('profile-time-builder-mount');
+    const profileGoalBuilder = createGoalBuilder('profile-goal-builder-mount');
+    const modalFreqBuilder = createFrequencyBuilder('modal-freq-builder-mount');
+    const modalTimeBuilder = createTimeBuilder('modal-time-builder-mount');
+    const modalGoalBuilder = createGoalBuilder('modal-goal-builder-mount');
+
+    // ---------- Avatar Pickers ----------
+    function renderAvatarPickers() {
+      const preview = document.getElementById('profile-avatar-preview');
+      preview.className = `w-20 h-20 rounded-3xl ${selectedColor} text-white flex items-center justify-center text-3xl shadow-md shrink-0 transition`;
+      preview.innerHTML = `<i class="fa-solid ${selectedIcon}"></i>`;
+
+      document.getElementById('avatar-color-picker').innerHTML = AVATAR_COLORS.map(c => `
+        <button type="button" data-color="${c.cls}" class="w-7 h-7 rounded-full ${c.cls} ${selectedColor === c.cls ? 'ring-2 ring-offset-2 ring-slate-900' : ''}" title="${c.name}"></button>
+      `).join('');
+      document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { selectedColor = b.dataset.color; renderAvatarPickers(); });
+
+      document.getElementById('avatar-icon-picker').innerHTML = AVATAR_ICONS.map(ic => `
+        <button type="button" data-icon="${ic}" class="w-8 h-8 rounded-xl border text-xs flex items-center justify-center transition ${selectedIcon === ic ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
+          <i class="fa-solid ${ic}"></i>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-icon]').forEach(b => b.onclick = () => { selectedIcon = b.dataset.icon; renderAvatarPickers(); });
+    }
+
+    // ---------- Render Draft Habits in Profile ----------
+    function renderDraftHabits() {
+      const list = document.getElementById('profile-draft-habits-list');
+      if (!draftHabits.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No habits added yet. Add one above!</p>`;
+        return;
+      }
+      list.innerHTML = draftHabits.map((h, i) => `
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200 bg-white">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm text-slate-900">${escapeHtml(h.title)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${CATEGORY_STYLES[h.category] || CATEGORY_STYLES.Other}">${escapeHtml(h.category)}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(h.frequency)} • ${escapeHtml(h.timeOfDay)}${h.goal ? ` • Goal: ${escapeHtml(h.goal)}` : ''}</p>
+          </div>
+          <button type="button" data-remove-draft="${i}" class="text-rose-500 hover:bg-rose-50 w-8 h-8 rounded-xl flex items-center justify-center text-xs transition"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-remove-draft]').forEach(b => b.onclick = () => { draftHabits.splice(Number(b.dataset.removeDraft), 1); renderDraftHabits(); });
+    }
+
+    // ---------- Render Feed View ----------
+    function renderFeedView() {
+      if (!currentProfile) return;
+      document.getElementById('mode-badge').classList.toggle('hidden', !isLocalMode);
+      const avatar = document.getElementById('sidebar-avatar');
+      avatar.className = `w-12 h-12 rounded-2xl ${currentProfile.color} text-white flex items-center justify-center text-lg shrink-0`;
+      avatar.innerHTML = `<i class="fa-solid ${currentProfile.icon}"></i>`;
+      document.getElementById('sidebar-name').textContent = currentProfile.name;
+      document.getElementById('sidebar-bio').textContent = currentProfile.bio || 'Building habits one day at a time';
+      document.getElementById('stat-habits-count').textContent = currentProfile.habits.length;
+      document.getElementById('stat-total-checkins').textContent = feedPosts.length;
+      document.getElementById('today-date-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+
+      const today = getTodayKey();
+      const habitsList = document.getElementById('sidebar-habits-list');
+      const select = document.getElementById('checkin-habit-select');
+
+      if (!currentProfile.habits.length) {
+        habitsList.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No habits yet. Click Add to create one!</p>`;
+        select.innerHTML = `<option value="">Add a habit first...</option>`;
+      } else {
+        habitsList.innerHTML = currentProfile.habits.map((h, i) => {
+          const doneToday = h.lastCompleted === today;
+          return `
+            <div class="p-3 rounded-2xl border ${doneToday ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50/70 border-slate-200/80'} flex items-start justify-between gap-2.5">
+              <button type="button" data-toggle-habit="${i}" class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition ${doneToday ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-transparent hover:border-orange-400'}">
+                <i class="fa-solid fa-check text-[10px]"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold ${doneToday ? 'line-through text-slate-500' : 'text-slate-900'} truncate">${escapeHtml(h.title)}</p>
+                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(h.frequency)} • ${escapeHtml(h.timeOfDay)}</p>
+                ${h.goal ? `<p class="text-[10px] font-semibold text-orange-600 mt-0.5">Goal: ${escapeHtml(h.goal)}</p>` : ''}
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold shrink-0">🔥 ${h.streak || 0}</span>
+            </div>
+          `;
+        }).join('');
+
+        habitsList.querySelectorAll('[data-toggle-habit]').forEach(b => b.onclick = () => {
+          const idx = Number(b.dataset.toggleHabit);
+          const h = currentProfile.habits[idx];
+          if (h.lastCompleted === today) {
+            h.lastCompleted = null;
+            h.streak = Math.max(0, (h.streak || 1) - 1);
+          } else {
+            h.lastCompleted = today;
+            h.streak = (h.streak || 0) + 1;
+            showToast(`Completed "${h.title}"! Streak: ${h.streak}`, 'success');
+          }
+          if (isLocalMode) saveLocalData(); else saveProfileToCloud();
+          renderFeedView();
+        });
+
+        select.innerHTML = `<option value="">Select a habit...</option>` + currentProfile.habits.map((h, i) => `<option value="${i}">${escapeHtml(h.title)}</option>`).join('');
+      }
+
+      const feedEl = document.getElementById('feed-list');
+      if (!feedPosts.length) {
+        feedEl.innerHTML = `
+          <div class="bg-white rounded-3xl border border-dashed border-slate-200 p-10 text-center space-y-2">
+            <div class="text-3xl">👋</div>
+            <h4 class="font-bold text-slate-800 text-sm">Your accountability feed is ready</h4>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Complete a habit or post a check-in above to start tracking your streaks.</p>
+          </div>
+        `;
+        return;
+      }
+
+      feedEl.innerHTML = feedPosts.map((p, idx) => {
+        const comments = Array.isArray(p.comments) ? p.comments : [];
+        return `
+        <article class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl ${p.color} text-white flex items-center justify-center text-sm"><i class="fa-solid ${p.icon}"></i></div>
+              <div>
+                <p class="text-sm font-bold text-slate-900">${escapeHtml(p.author)}</p>
+                <p class="text-[11px] text-slate-400">${escapeHtml(p.timeLabel)}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${CATEGORY_STYLES[p.category] || CATEGORY_STYLES.Other}">${escapeHtml(p.category)}</span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-900">Checked in on <span class="text-orange-600">${escapeHtml(p.habitTitle)}</span></p>
+            <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(p.frequency)} • ${escapeHtml(p.timeOfDay)}${p.goal ? ` • Goal: ${escapeHtml(p.goal)}` : ''}</p>
+            ${p.note ? `<p class="text-sm text-slate-700 mt-2 bg-slate-50 rounded-2xl p-3">${escapeHtml(p.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2">
+              ${REACTION_OPTIONS.map(em => `
+                <button type="button" data-react-post="${idx}" data-react-emoji="${em}" class="px-2.5 py-1 rounded-full border border-slate-200 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1 transition">
+                  <span>${em}</span><span>${(p.reactions && p.reactions[em]) || 0}</span>
+                </button>
+              `).join('')}
+            </div>
+            <span class="text-[11px] font-semibold text-slate-400">
+              <i class="fa-regular fa-comment mr-1"></i>${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}
+            </span>
+          </div>
+
+          <!-- Comments Section -->
+          <div class="border-t border-slate-100 pt-3 space-y-2.5">
+            ${comments.length ? `
+              <div class="space-y-2">
+                ${comments.map(c => `
+                  <div class="flex items-start gap-2.5">
+                    <div class="w-7 h-7 rounded-xl ${c.color || 'bg-zinc-800'} text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5">
+                      <i class="fa-solid ${c.icon || 'fa-user'}"></i>
+                    </div>
+      feedEl.querySelectorAll('[data-react-post]').forEach(b => b.onclick = async () => {
+        const post = feedPosts[Number(b.dataset.reactPost)];
+        const em = b.dataset.reactEmoji;
+        if (isLocalMode || !post.id) {
+          post.reactions = post.reactions || {};
+          post.reactions[em] = (post.reactions[em] || 0) + 1;
+          saveLocalData();
+          renderFeedView();
+        } else {
+          try {
+            await updateDoc(doc(db, 'checkins', post.id), {
+              [`reactions.${em}`]: increment(1)
+            });
+          } catch (err) {
+            showToast('Could not save reaction.', 'error');
+          }
+        }
+      });
+
+      feedEl.querySelectorAll('[data-comment-form]').forEach(form => {
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const idx = Number(form.dataset.commentForm);
+          const input = form.querySelector(`[data-comment-input="${idx}"]`);
+          const text = input.value.trim();
+          if (!text || !currentProfile) return;
+          const post = feedPosts[idx];
+          const newComment = {
+            author: currentProfile.name,
+            color: currentProfile.color,
+            icon: currentProfile.icon,
+            text,
+            timeLabel: 'Just now'
+          };
+          if (isLocalMode || !post.id) {
+            post.comments = Array.isArray(post.comments) ? post.comments : [];
+            post.comments.push(newComment);
+            saveLocalData();
+            renderFeedView();
+            showToast('Comment posted!', 'success');
+          } else {
+            try {
+              input.value = '';
+              await updateDoc(doc(db, 'checkins', post.id), {
+                comments: arrayUnion(newComment)
+              });
+              showToast('Comment posted!', 'success');
+            } catch (err) {
+              showToast('Could not post comment.', 'error');
+            }
+          }
+        };
+      });
+    }
+
+    // ---------- Calendar Export (.ics & Google Calendar) ----------
+    function downloadICS() {
+      if (!currentProfile || !currentProfile.habits.length) {
+        showToast('Add at least one habit first.', 'error');
+        return;
+      }
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//Habits//EN'];
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      currentProfile.habits.forEach((h, i) => {
+        const rawTime = (h.timeSchedule && h.timeSchedule.mode === 'clock' && h.timeSchedule.slots[0]?.start) ? h.timeSchedule.slots[0].start.padStart(4, '0') : '0900';
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:sidebyside-${Date.now()}-${i}@local`);
+        lines.push(`DTSTART:${dateStr}T${rawTime}00`);
+        lines.push(`SUMMARY:${h.title}`);
+        lines.push(`DESCRIPTION:${h.frequency}${h.goal ? ' | Goal: ' + h.goal : ''}`);
+        lines.push('END:VEVENT');
+      });
+      lines.push('END:VCALENDAR');
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sidebyside-habits.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded sidebyside-habits.ics!', 'success');
+    document.getElementById('auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const errEl = document.getElementById('auth-error');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      errEl.classList.add('hidden');
+      submitBtn.disabled = true;
+
+      try {
+        if (authMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, password);
+          showToast('Account created!', 'success');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Signed in!', 'success');
+        }
+      } catch (err) {
+        errEl.textContent = err.message.replace('Firebase: ', '');
+        errEl.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    document.getElementById('btn-local-mode').onclick = () => {
+      isLocalMode = true;
+      loadLocalData();
+      selectedLocalOS = null;
+      document.getElementById('local-cal-os-details').classList.add('hidden');
+      document.querySelectorAll('[data-os-card]').forEach(c => {
+        c.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'border-emerald-500', 'bg-emerald-50/40', 'border-amber-500', 'bg-amber-50/40');
+        c.classList.add('border-slate-200');
+      });
+      showView('view-local-calendar');
+    };
+
+    const OS_CALENDAR_INFO = {
+      ios: {
+        title: 'iOS (Apple Calendar) Setup',
+        steps: 'Click "Export .ics for iOS" after you add habits, then tap the downloaded file on your iPhone or iPad to add all events directly to Apple Calendar.',
+        actionLabel: 'Export .ics for iOS',
+        borderCls: 'border-indigo-500',
+        bgCls: 'bg-indigo-50/40'
+      },
+      android: {
+        title: 'Android (Google Calendar) Setup',
+        steps: 'Click "Open Google Calendar" to add your habit directly, or continue to your habits to build your schedule first.',
+        actionLabel: 'Open Google Calendar',
+        borderCls: 'border-emerald-500',
+        bgCls: 'bg-emerald-50/40'
+      },
+      linux: {
+        title: 'Linux Calendar Setup',
+        steps: 'Download the standard .ics file, then open Thunderbird, GNOME Calendar, or Evolution and choose File → Import (or Events → Import from File).',
+        actionLabel: 'Download .ics for Linux',
+        borderCls: 'border-amber-500',
+        bgCls: 'bg-amber-50/40'
+      }
+    };
+
+    function selectLocalOS(osKey) {
+      selectedLocalOS = osKey;
+      const info = OS_CALENDAR_INFO[osKey];
+      document.querySelectorAll('[data-os-card]').forEach(c => {
+        c.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'border-emerald-500', 'bg-emerald-50/40', 'border-amber-500', 'bg-amber-50/40');
+        c.classList.add('border-slate-200');
+      });
+      const activeCard = document.querySelector(`[data-os-card="${osKey}"]`);
+      if (activeCard) {
+        activeCard.classList.remove('border-slate-200');
+        activeCard.classList.add(info.borderCls, info.bgCls);
+      }
+      document.getElementById('local-cal-os-title').textContent = info.title;
+      document.getElementById('local-cal-os-steps').textContent = info.steps;
+      document.getElementById('local-cal-action-label').textContent = info.actionLabel;
+      document.getElementById('local-cal-os-details').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-os-ios').onclick = () => selectLocalOS('ios');
+    document.getElementById('btn-os-android').onclick = () => selectLocalOS('android');
+    document.getElementById('btn-os-linux').onclick = () => selectLocalOS('linux');
+    document.getElementById('btn-local-cal-back').onclick = () => showView('view-onboarding');
+
+    document.getElementById('btn-local-cal-action').onclick = () => {
+      if (!selectedLocalOS) return;
+      if (selectedLocalOS === 'android') {
+        if (!currentProfile || !currentProfile.habits || !currentProfile.habits.length) {
+          window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=My+SidebySide+Habit', '_blank', 'noopener,noreferrer');
+          return;
+        }
+        const h = currentProfile.habits[0];
+        const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(h.title)}&details=${encodeURIComponent(h.frequency + (h.goal ? ' • Goal: ' + h.goal : ''))}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        downloadICS();
+      }
+    };
+
+    document.getElementById('btn-local-cal-continue').onclick = () => {
+      if (!currentProfile) {
+        currentProfile = {
+          name: 'Local User',
+          bio: selectedLocalOS ? `Synced for ${selectedLocalOS.toUpperCase()} Calendar` : 'Local mode (no profile)',
+          color: 'bg-slate-800',
+          icon: 'fa-calendar-check',
+          habits: []
+        };
+        saveLocalData();
+      }
+      renderFeedView();
+      showView('view-feed');
+      showToast('Opened local habit tracker.', 'success');
+    };
+
+    document.getElementById('btn-add-draft-habit').onclick = () => {
+      const title = document.getElementById('profile-habit-title').value.trim();
+      if (!title) { showToast('Enter a habit name first.', 'error'); return; }
+      draftHabits.push({
+        title,
+        ...profileFreqBuilder.getValue(),
+        ...profileTimeBuilder.getValue(),
+        ...profileGoalBuilder.getValue(),
+        category: document.getElementById('profile-habit-category').value,
+        notes: document.getElementById('profile-habit-notes').value.trim(),
+        streak: 0,
+        lastCompleted: null
+      });
+      document.getElementById('profile-habit-title').value = '';
+      document.getElementById('profile-habit-notes').value = '';
+      profileFreqBuilder.reset();
+      profileTimeBuilder.reset();
+      profileGoalBuilder.reset();
+      renderDraftHabits();
+      showToast(`Added "${title}"!`, 'success');
+    };
+
+    document.getElementById('btn-save-profile').onclick = async () => {
+      const name = document.getElementById('profile-name').value.trim();
+      if (!name) { showToast('Please enter your display name.', 'error'); return; }
+      currentProfile = {
+        name,
+        bio: document.getElementById('profile-bio').value.trim(),
+        color: selectedColor,
+        icon: selectedIcon,
+        habits: draftHabits
+      };
+      if (isLocalMode) saveLocalData(); else await saveProfileToCloud();
+      renderFeedView();
+      showView('view-feed');
+      showToast('Profile saved!', 'success');
+    };
+
+    document.getElementById('btn-edit-profile').onclick = () => {
+      if (!currentProfile) return;
+      document.getElementById('profile-name').value = currentProfile.name;
+      document.getElementById('profile-bio').value = currentProfile.bio || '';
+      selectedColor = currentProfile.color;
+      selectedIcon = currentProfile.icon;
+      draftHabits = JSON.parse(JSON.stringify(currentProfile.habits || []));
+      document.getElementById('btn-profile-back').classList.remove('hidden');
+      renderAvatarPickers();
+      renderDraftHabits();
+      showView('view-profile');
+    };
+
+    document.getElementById('btn-profile-back').onclick = () => showView('view-feed');
+    document.getElementById('btn-signout').onclick = async () => {
+      if (unsubscribeFeed) { unsubscribeFeed(); unsubscribeFeed = null; }
+      if (!isLocalMode && auth.currentUser) {
+        try { await signOut(auth); } catch (e) { console.warn(e); }
+      }
+      currentUser = null;
+      isLocalMode = true;
+      showView('view-onboarding');
+    };
+
+    document.getElementById('btn-open-habit-modal').onclick = () => document.getElementById('modal-add-habit').classList.remove('hidden');
+    document.getElementById('btn-close-habit-modal').onclick = () => document.getElementById('modal-add-habit').classList.add('hidden');
+    document.getElementById('btn-cancel-habit-modal').onclick = () => document.getElementById('modal-add-habit').classList.add('hidden');
+
+    document.getElementById('modal-habit-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('modal-habit-title').value.trim();
+      if (!title || !currentProfile) return;
+      currentProfile.habits.push({
+        title,
+        ...modalFreqBuilder.getValue(),
+        ...modalTimeBuilder.getValue(),
+        ...modalGoalBuilder.getValue(),
+        category: document.getElementById('modal-habit-category').value,
+        notes: document.getElementById('modal-habit-notes').value.trim(),
+        streak: 0,
+        lastCompleted: null
+      });
+      if (isLocalMode) saveLocalData(); else await saveProfileToCloud();
+      document.getElementById('modal-habit-form').reset();
+      modalFreqBuilder.reset();
+      modalTimeBuilder.reset();
+      modalGoalBuilder.reset();
+      document.getElementById('modal-add-habit').classList.add('hidden');
+      renderFeedView();
+      showToast(`Added "${title}"!`, 'success');
+    };
+
+    document.getElementById('checkin-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const idx = document.getElementById('checkin-habit-select').value;
+      if (idx === '' || !currentProfile) { showToast('Select a habit to check in.', 'error'); return; }
+      const h = currentProfile.habits[Number(idx)];
+      const newPost = {
+        uid: currentUser ? currentUser.uid : 'local',
+        author: currentProfile.name,
+        color: currentProfile.color,
+        icon: currentProfile.icon,
+        habitTitle: h.title,
+        category: h.category,
+        frequency: h.frequency,
+        timeOfDay: h.timeOfDay,
+        goal: h.goal,
+        note: document.getElementById('checkin-note').value.trim(),
+        timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        createdAt: Date.now(),
+        reactions: {},
+        comments: []
+      };
+      document.getElementById('checkin-note').value = '';
+      if (isLocalMode) {
+        feedPosts.unshift(newPost);
+        saveLocalData();
+        renderFeedView();
+        showToast('Check-in posted!', 'success');
+      } else {
+        try {
+          await addDoc(collection(db, 'checkins'), newPost);
+          showToast('Check-in posted!', 'success');
+        } catch (err) {
+          showToast('Could not post check-in.', 'error');
+        }
+      }
+    };
+
+    document.getElementById('checkin-form').onsubmit = (e) => {
+      e.preventDefault();
+      const idx = document.getElementById('checkin-habit-select').value;
+      if (idx === '' || !currentProfile) { showToast('Select a habit to check in.', 'error'); return; }
+      const h = currentProfile.habits[Number(idx)];
+      feedPosts.unshift({
+        author: currentProfile.name,
+        color: currentProfile.color,
+        icon: currentProfile.icon,
+        habitTitle: h.title,
+        category: h.category,
+        frequency: h.frequency,
+        timeOfDay: h.timeOfDay,
+        goal: h.goal,
+        note: document.getElementById('checkin-note').value.trim(),
+        timeLabel: 'Just now',
+        reactions: {},
+        comments: []
+      });
+      document.getElementById('checkin-note').value = '';
+      saveLocalData();
+      renderFeedView();
+      showToast('Check-in posted!', 'success');
+    };
+
+    document.getElementById('btn-open-calendar-modal').onclick = () => document.getElementById('modal-calendar-sync').classList.remove('hidden');
+    document.getElementById('btn-close-calendar-modal').onclick = () => document.getElementById('modal-calendar-sync').classList.add('hidden');
+    document.getElementById('btn-cal-ics').onclick = downloadICS;
+    document.getElementById('btn-cal-outlook').onclick = downloadICS;
+    document.getElementById('btn-cal-google').onclick = () => {
+      if (!currentProfile || !currentProfile.habits.length) { showToast('Add at least one habit first.', 'error'); return; }
+      const h = currentProfile.habits[0];
+      const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(h.title)}&details=${encodeURIComponent(h.frequency + (h.goal ? ' • Goal: ' + h.goal : ''))}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    // ---------- Boot ----------
+    renderAvatarPickers();
+    renderDraftHabits();
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        isLocalMode = false;
+        try {
+          const snap = await getDoc(doc(db, 'profiles', user.uid));
+          if (snap.exists()) {
+            currentProfile = snap.data();
+            subscribeToFeed();
+            renderFeedView();
+            showView('view-feed');
+          } else {
+            currentProfile = null;
+            draftHabits = [];
+            renderAvatarPickers();
+            renderDraftHabits();
+            showView('view-profile');
+          }
+        } catch (err) {
+          console.error('Error loading profile:', err);
+          showToast('Could not load your profile.', 'error');
+        }
+      } else {
+        currentUser = null;
+        if (unsubscribeFeed) { unsubscribeFeed(); unsubscribeFeed = null; }
+      }
+    });
+
+    // Register Service Worker for PWA & future push notifications
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

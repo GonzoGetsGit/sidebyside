@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidebyside-v13';
+const CACHE_NAME = 'sidebyside-v14';
 const APP_SHELL = [
   './',
   './index.html',
@@ -59,25 +59,32 @@ self.addEventListener('fetch', (event) => {
 
   if (isLiveApiRequest(url)) return;
 
+  // Stale-while-revalidate for Tailwind CDN & Firebase SDK modules
   if (isCacheableCdnAsset(url)) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req).then((cached) => {
-          if (cached) return cached;
-          return fetch(req)
+          const networkPromise = fetch(req)
             .then((res) => {
               if (res && (res.ok || res.type === 'opaque')) {
                 cache.put(req, res.clone());
               }
               return res;
             })
-            .catch(() => offlineResponse());
+            .catch(() => null);
+
+          if (cached) {
+            event.waitUntil(networkPromise);
+            return cached;
+          }
+          return networkPromise.then((res) => res || offlineResponse());
         })
       )
     );
     return;
   }
 
+  // Network-first for HTML navigations; update both ./index.html and ./
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -101,6 +108,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Scoped cache-first for same-origin static files
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
@@ -125,19 +133,21 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { notification: { body: event.data ? event.data.text() : 'New SidebySide update.' } };
+    payload = { data: { body: event.data ? event.data.text() : 'New SidebySide update.' } };
   }
 
-  const title = payload.notification?.title || payload.data?.title || 'SidebySide';
-  const body = payload.notification?.body || payload.data?.body || 'You have a new update.';
-  const iconUrl = new URL('./icon-192.jpeg', self.registration.scope).href;
+  const title = payload.data?.title || payload.notification?.title || 'SidebySide';
+  const body = payload.data?.body || payload.notification?.body || 'You have a new update.';
+  const iconUrl = payload.data?.icon || new URL('./icon-192.jpeg', self.registration.scope).href;
   const targetUrl = payload.data?.url || payload.fcmOptions?.link || self.registration.scope;
+  const tag = payload.data?.tag || undefined;
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: iconUrl,
       badge: iconUrl,
+      tag,
       data: { url: targetUrl }
     })
   );

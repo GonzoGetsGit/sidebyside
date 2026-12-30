@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#ea580c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="SidebySide" />
@@ -172,23 +172,29 @@
             <input id="habit-goal" maxlength="40" placeholder="Goal / target (optional, e.g., 20 mins)" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm" />
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid sm:grid-cols-2 gap-2">
             <select id="habit-frequency" class="border border-slate-200 rounded-xl p-2.5 text-sm bg-white">
               <option value="Daily">Daily</option>
               <option value="Weekdays">Weekdays (Mon-Fri)</option>
               <option value="Weekends">Weekends (Sat-Sun)</option>
               <option value="Weekly">Weekly (Custom Days)</option>
+              <option value="Biweekly">Biweekly (Every 2 Weeks)</option>
+              <option value="Monthly">Monthly (Day of Month)</option>
+              <option value="Yearly">Yearly (Month &amp; Day)</option>
             </select>
 
-            <!-- 24h Time with manual input + 15-min dropdown -->
+            <!-- 24h Time with manual input + 15-min dropdown + Add Slot button -->
             <div class="relative">
               <div class="flex">
                 <input id="habit-time" inputmode="numeric" placeholder="24h Time (e.g. 0730)" maxlength="4" pattern="([01][0-9]|2[0-3])[0-5][0-9]" title="Enter 4 digits in 24-hour time from 0000 to 2359" class="w-full border border-slate-200 rounded-l-xl p-2.5 text-sm" />
-                <button type="button" id="btn-time-dropdown" aria-label="Choose reminder time" class="px-2.5 border border-l-0 border-slate-200 rounded-r-xl bg-slate-50 text-xs text-slate-600 cursor-pointer">▼</button>
+                <button type="button" id="btn-time-dropdown" aria-label="Choose reminder time" class="px-2 border border-l-0 border-slate-200 bg-slate-50 text-xs text-slate-600 cursor-pointer">▼</button>
+                <button type="button" id="btn-add-time-slot" class="px-2.5 border border-l-0 border-slate-200 rounded-r-xl bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer">+ Add</button>
               </div>
               <div id="time-dropdown-menu" class="hidden absolute right-0 left-0 mt-1 max-h-44 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-30 text-xs"></div>
             </div>
           </div>
+
+          <div id="habit-time-chips" class="hidden flex flex-wrap gap-1.5"></div>
 
           <div id="weekly-days-picker" class="hidden flex flex-wrap gap-1.5">
             <button type="button" data-wday="0" class="px-2.5 py-1 text-xs rounded-lg border cursor-pointer">Sun</button>
@@ -198,6 +204,22 @@
             <button type="button" data-wday="4" class="px-2.5 py-1 text-xs rounded-lg border cursor-pointer">Thu</button>
             <button type="button" data-wday="5" class="px-2.5 py-1 text-xs rounded-lg border cursor-pointer">Fri</button>
             <button type="button" data-wday="6" class="px-2.5 py-1 text-xs rounded-lg border cursor-pointer">Sat</button>
+          </div>
+
+          <div id="monthly-day-picker" class="hidden flex items-center gap-2 text-xs">
+            <label for="habit-monthly-day" class="text-slate-600 font-semibold">Day of month (1-31):</label>
+            <input id="habit-monthly-day" type="number" min="1" max="31" value="1" class="w-20 border border-slate-200 rounded-lg p-1.5 text-sm" />
+          </div>
+
+          <div id="yearly-date-picker" class="hidden flex flex-wrap items-center gap-2 text-xs">
+            <label for="habit-yearly-month" class="text-slate-600 font-semibold">Yearly date:</label>
+            <select id="habit-yearly-month" class="border border-slate-200 rounded-lg p-1.5 text-sm bg-white">
+              <option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option>
+              <option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option>
+              <option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option>
+              <option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+            </select>
+            <input id="habit-yearly-day" type="number" min="1" max="31" value="1" class="w-20 border border-slate-200 rounded-lg p-1.5 text-sm" />
           </div>
 
           <select id="habit-duo" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-white">
@@ -320,7 +342,7 @@
 
     <!-- Bottom-center Version Ticker + Quick Feedback Link -->
     <footer class="text-center text-[11px] text-slate-400 pt-2 flex items-center justify-center gap-3">
-      <span>SidebySide v2.5</span>
+      <span>SidebySide v2.6</span>
       <span>•</span>
       <button type="button" id="btn-footer-feedback" class="underline hover:text-indigo-600 cursor-pointer">Feedback</button>
     </footer>
@@ -459,7 +481,7 @@
           <option value="other">Other</option>
         </select>
         <textarea id="feedback-message" required rows="4" maxlength="1000" placeholder="Describe the issue or idea..." class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
-        <p class="text-[11px] text-slate-400">App version (v2.5) and display mode attach automatically.</p>
+        <p class="text-[11px] text-slate-400">App version (v2.6) and display mode attach automatically.</p>
         <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Submit Feedback</button>
       </form>
     </div>
@@ -491,10 +513,9 @@
       sendPasswordResetEmail, signOut
     } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
     import {
-      getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-      doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
+      getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, addDoc, deleteDoc,
       collection, query, orderBy, limit, where, getDocs, onSnapshot,
-      increment, arrayUnion, arrayRemove, Timestamp
+      increment, arrayUnion, arrayRemove, deleteField, Timestamp
     } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import {
       getMessaging, getToken, onMessage, isSupported as isMessagingSupported
@@ -509,7 +530,7 @@
       appId: '1:817542811493:web:c018e7f90de0da6f259b8c'
     };
 
-    const APP_VERSION = 'SidebySide v2.5';
+    const APP_VERSION = 'SidebySide v2.6';
     const VAPID_KEY = 'BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4';
     const REQUIRE_EMAIL_VERIFICATION = true;
     const LOCAL_PROFILE_KEY = 'sidebyside_local_profile_v22';
@@ -561,28 +582,22 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    let db;
-    try {
-      db = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-      });
-    } catch {
-      db = getFirestore(app);
-    }
+    const db = getFirestore(app);
     let messaging = null;
     let swRegistration = null;
 
     // App State
     let currentUser = null;
+    let lastSignedInUid = null;
     let hasChosenLocal = false;
     let currentProfile = defaultProfile();
+    let privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [] };
     let privateHabits = [];
     let journalEntries = [];
     let allProfiles = new Map();
     let feedPosts = [];
     let liveMsPosts = new Map();
-    let liveCreatedAtPosts = new Map();
-    let liveFallbackPosts = new Map();
+    let legacyBackfillPosts = new Map();
     let activeFeedTab = 'friends';
     let feedHabitFilter = '';
     let feedLimit = 50;
@@ -590,6 +605,7 @@
     let selectedMood = '🔥';
     let selectedJournalMood = '😌';
     let selectedWeeklyDays = new Set();
+    let selectedTimeSlots = [];
     let editingHabit = null;
     let editingJournalId = null;
     let promptIndex = 0;
@@ -611,11 +627,9 @@
     let hasMigratedPrivateIds = false;
     let rawMsCount = 0;
     let rawLegacyCount = 0;
-    let rawFallbackCount = 0;
     let unsubFeedMs = null;
-    let unsubFeedLegacy = null;
-    let unsubFeedFallback = null;
     let unsubProfiles = null;
+    let unsubPrivateAccount = null;
     let unsubPrivateHabits = null;
     let unsubJournal = null;
 
@@ -727,17 +741,53 @@
       document.getElementById('sync-pill').classList.toggle('hidden', !active);
     }
 
-    // Fast Per-User Snapshot Cache for Instant Post-Sign-In Paint
+    function getMyFriendCode() {
+      return privateAccount.friendCode || currentProfile.friendCode || '';
+    }
+
+    function getMyDuoInvites() {
+      const merged = [
+        ...(Array.isArray(privateAccount.duoInvites) ? privateAccount.duoInvites : []),
+        ...(Array.isArray(currentProfile.duoInvites) ? currentProfile.duoInvites : [])
+      ];
+      const seen = new Set();
+      return merged.filter((inv) => {
+        const k = `${inv?.fromUid || ''}|${inv?.habitTitle || ''}|${inv?.createdAt || ''}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    function getHabitReminderTimes(habit) {
+      const raw = [];
+      if (Array.isArray(habit?.reminderTimes)) raw.push(...habit.reminderTimes);
+      if (habit?.reminderTime) raw.push(habit.reminderTime);
+      return [...new Set(raw.map((t) => String(t || '').replace(':', '').trim()).filter(isValid24hTime))].sort();
+    }
+
+    // Fast Per-User Snapshot Cache (cleared automatically on sign-out for shared-device privacy)
     function saveUserSnapshotCache() {
       if (!currentUser) return;
       try {
         localStorage.setItem(USER_CACHE_PREFIX + currentUser.uid, JSON.stringify({
           profile: currentProfile,
+          privateAccount,
           privateHabits,
           journalEntries: journalEntries.slice(0, 50),
           feedPosts: feedPosts.slice(0, 50),
           savedAt: Date.now()
         }));
+      } catch {}
+    }
+
+    function clearUserSnapshotCache(uid) {
+      try {
+        if (uid) localStorage.removeItem(USER_CACHE_PREFIX + uid);
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(USER_CACHE_PREFIX)) localStorage.removeItem(k);
+        }
       } catch {}
     }
 
@@ -747,6 +797,7 @@
         if (!raw || !raw.profile) return false;
         currentProfile = { ...defaultProfile(), ...raw.profile, uid };
         currentProfile.habits = normalizeHabitList(currentProfile.habits, false).items;
+        privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [], ...(raw.privateAccount || {}) };
         privateHabits = normalizeHabitList(raw.privateHabits, true).items;
         journalEntries = Array.isArray(raw.journalEntries) ? raw.journalEntries : [];
         if (Array.isArray(raw.feedPosts) && raw.feedPosts.length) {
@@ -872,20 +923,40 @@
       const freq = String(habit.frequency || 'Daily').toLowerCase();
       if (freq.includes('weekday')) return dow >= 1 && dow <= 5;
       if (freq.includes('weekend')) return dow === 0 || dow === 6;
+      if (freq.includes('biweekly')) {
+        if (!Array.isArray(habit.weeklyDays) || !habit.weeklyDays.includes(dow)) return false;
+        const anchor = parseDateKey(habit.createdAtDate || toDateKey());
+        const dUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+        const aUtc = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+        const diffWeeks = Math.floor((dUtc - aUtc) / (7 * 86400000));
+        return diffWeeks >= 0 && diffWeeks % 2 === 0;
+      }
       if (freq.includes('weekly')) {
         return Array.isArray(habit.weeklyDays) && habit.weeklyDays.includes(dow);
+      }
+      if (freq.includes('monthly')) {
+        const targetDay = Number(habit.monthlyDay) || 1;
+        const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+        return date.getDate() === Math.min(targetDay, lastDay);
+      }
+      if (freq.includes('yearly')) {
+        const targetMonth = (Number(habit.yearlyMonth) || 1) - 1;
+        const targetDay = Number(habit.yearlyDay) || 1;
+        const lastDay = new Date(date.getFullYear(), targetMonth + 1, 0).getDate();
+        return date.getMonth() === targetMonth && date.getDate() === Math.min(targetDay, lastDay);
       }
       return true;
     }
 
     function getNthPreviousScheduledKey(habit, n = 1, fromDate = new Date()) {
       const freq = String(habit.frequency || 'Daily').toLowerCase();
-      if (freq.includes('weekly') && (!Array.isArray(habit.weeklyDays) || habit.weeklyDays.length === 0)) {
+      if ((freq.includes('weekly') || freq.includes('biweekly')) && (!Array.isArray(habit.weeklyDays) || habit.weeklyDays.length === 0)) {
         return null;
       }
+      const maxLookback = freq.includes('yearly') ? 740 : (freq.includes('monthly') ? 95 : 45);
       const cursor = new Date(fromDate);
       let found = 0;
-      for (let i = 1; i <= 30; i++) {
+      for (let i = 1; i <= maxLookback; i++) {
         cursor.setDate(cursor.getDate() - 1);
         if (isHabitScheduledOn(habit, cursor)) {
           found += 1;
@@ -1107,9 +1178,16 @@
           updatePushButtonUI();
           return;
         }
-        if (!swRegistration) {
-          swRegistration = await navigator.serviceWorker.register('./sw.js');
+        try {
+          if (!swRegistration) {
+            swRegistration = await navigator.serviceWorker.register('./sw.js');
+          }
+          swRegistration = await navigator.serviceWorker.ready;
+        } catch {
+          if (!silent) showToast('Service worker is not ready yet. Reload and try again.');
+          return;
         }
+        if (!swRegistration) return;
         const token = await getToken(messaging, {
           vapidKey: VAPID_KEY,
           serviceWorkerRegistration: swRegistration
@@ -1118,7 +1196,7 @@
           if (!silent) showToast('Could not obtain push token.');
           return;
         }
-        await setDoc(doc(db, 'profiles', currentUser.uid), {
+        await setDoc(doc(db, 'profiles', currentUser.uid, 'private_data', 'account'), {
           fcmToken: token,
           fcmTokens: arrayUnion(token),
           timezone: getDeviceTimezone()
@@ -1267,9 +1345,6 @@
         } else {
           retro.add(dateKey);
           missed.delete(dateKey);
-          if (habit.createdAtDate && dateKey < habit.createdAtDate) {
-            habit.createdAtDate = dateKey;
-          }
           showToast('Retro check-in saved (no streak, XP, or badge added).');
         }
       } else if (action === 'missed') {
@@ -1570,7 +1645,7 @@
       const strip = document.getElementById('friends-today-strip');
       const headerBtn = document.getElementById('btn-header-friends');
       const friendUids = getResolvedFriendUids();
-      const invitesCount = Array.isArray(currentProfile.duoInvites) ? currentProfile.duoInvites.length : 0;
+      const invitesCount = getMyDuoInvites().length;
       headerBtn.textContent = invitesCount
         ? `👥 Friends (${friendUids.length}) • ${invitesCount}`
         : `👥 Friends (${friendUids.length})`;
@@ -1731,7 +1806,7 @@
             <div class="min-w-0">
               <div class="font-semibold text-sm truncate">${escapeHtml(h.title)} ${h.isPrivate ? '🔒' : ''}</div>
               <div class="text-[11px] text-slate-500 truncate">
-                ${escapeHtml(h.frequency)}${h.reminderTime ? ' • ' + escapeHtml(h.reminderTime) : ''}${h.goal ? ' • ' + escapeHtml(h.goal) : ''} • <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>
+                ${escapeHtml(h.frequency)}${getHabitReminderTimes(h).length ? ' • ' + escapeHtml(getHabitReminderTimes(h).join(', ')) : ''}${h.goal ? ' • ' + escapeHtml(h.goal) : ''} • <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>
               </div>
             </div>
             <div class="flex gap-1.5 shrink-0 text-xs">
@@ -1802,12 +1877,12 @@
     }
 
     function renderFriendsModal() {
-      const invites = Array.isArray(currentProfile.duoInvites) ? currentProfile.duoInvites : [];
+      const invites = getMyDuoInvites();
       const openBtn = document.getElementById('btn-open-friends');
       openBtn.textContent = invites.length ? `+ Friends (${invites.length})` : '+ Friends';
 
       document.getElementById('my-friend-code-display').textContent = codeRevealed
-        ? (currentProfile.friendCode || 'SIGN IN FIRST')
+        ? (getMyFriendCode() || 'SIGN IN FIRST')
         : '••••••••';
 
       const invSection = document.getElementById('duo-invites-section');
@@ -1934,7 +2009,7 @@
         return true;
       });
 
-      const mayHaveMore = rawMsCount >= feedLimit || rawLegacyCount >= feedLimit || rawFallbackCount >= feedLimit;
+      const mayHaveMore = rawMsCount >= feedLimit || rawLegacyCount >= feedLimit;
       loadMoreBtn.classList.toggle('hidden', !currentUser || !mayHaveMore);
 
       if (!filtered.length) {
@@ -2082,11 +2157,22 @@
 
     function buildRRule(habit) {
       const freq = String(habit.frequency || 'Daily').toLowerCase();
+      const codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
       if (freq.includes('weekday')) return 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
       if (freq.includes('weekend')) return 'RRULE:FREQ=WEEKLY;BYDAY=SA,SU';
+      if (freq.includes('biweekly') && Array.isArray(habit.weeklyDays) && habit.weeklyDays.length) {
+        return `RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=${habit.weeklyDays.map((d) => codes[d]).join(',')}`;
+      }
       if (freq.includes('weekly') && Array.isArray(habit.weeklyDays) && habit.weeklyDays.length) {
-        const codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
         return `RRULE:FREQ=WEEKLY;BYDAY=${habit.weeklyDays.map((d) => codes[d]).join(',')}`;
+      }
+      if (freq.includes('monthly')) {
+        return `RRULE:FREQ=MONTHLY;BYMONTHDAY=${Math.min(31, Math.max(1, Number(habit.monthlyDay) || 1))}`;
+      }
+      if (freq.includes('yearly')) {
+        const m = Math.min(12, Math.max(1, Number(habit.yearlyMonth) || 1));
+        const d = Math.min(31, Math.max(1, Number(habit.yearlyDay) || 1));
+        return `RRULE:FREQ=YEARLY;BYMONTH=${m};BYMONTHDAY=${d}`;
       }
       return 'RRULE:FREQ=DAILY';
     }
@@ -2109,29 +2195,32 @@
     }
 
     async function downloadICS() {
-      const habits = getAllMyHabits().filter((h) => isValid24hTime(h.reminderTime));
+      const habits = getAllMyHabits().filter((h) => getHabitReminderTimes(h).length > 0);
       if (!habits.length) {
         showToast('Add a valid 4-digit 24h time (0000-2359) to a habit first.');
         return;
       }
 
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.5//EN'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.6//EN'];
       const base = new Date();
       for (const h of habits) {
-        const start = new Date(
-          base.getFullYear(), base.getMonth(), base.getDate(),
-          Number(h.reminderTime.slice(0, 2)), Number(h.reminderTime.slice(2))
-        );
-        const end = new Date(start.getTime() + 30 * 60000);
-        lines.push(
-          'BEGIN:VEVENT',
-          `UID:${h.id}@sidebyside`,
-          `SUMMARY:${sanitizeICS(h.title)}`,
-          `DTSTART:${formatICSLocal(start)}`,
-          `DTEND:${formatICSLocal(end)}`,
-          buildRRule(h),
-          'END:VEVENT'
-        );
+        const slots = getHabitReminderTimes(h);
+        for (const slot of slots) {
+          const start = new Date(
+            base.getFullYear(), base.getMonth(), base.getDate(),
+            Number(slot.slice(0, 2)), Number(slot.slice(2))
+          );
+          const end = new Date(start.getTime() + 30 * 60000);
+          lines.push(
+            'BEGIN:VEVENT',
+            `UID:${h.id}-${slot}@sidebyside`,
+            `SUMMARY:${sanitizeICS(h.title)}`,
+            `DTSTART:${formatICSLocal(start)}`,
+            `DTEND:${formatICSLocal(end)}`,
+            buildRRule(h),
+            'END:VEVENT'
+          );
+        }
       }
       lines.push('END:VCALENDAR');
       await shareOrDownloadFile(lines.join('\r\n'), 'sidebyside-habits.ics', 'text/calendar;charset=utf-8', 'SidebySide Habits');
@@ -2234,17 +2323,42 @@
       document.getElementById('btn-toggle-habit-form').textContent = open ? 'Close Form' : '+ New Habit';
     }
 
+    function syncFrequencySubPickers(freqValue) {
+      const f = String(freqValue || 'Daily');
+      document.getElementById('weekly-days-picker').classList.toggle('hidden', f !== 'Weekly' && f !== 'Biweekly');
+      document.getElementById('monthly-day-picker').classList.toggle('hidden', f !== 'Monthly');
+      document.getElementById('yearly-date-picker').classList.toggle('hidden', f !== 'Yearly');
+    }
+
+    function renderTimeSlotChips() {
+      const box = document.getElementById('habit-time-chips');
+      if (!selectedTimeSlots.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = selectedTimeSlots.map((slot) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-mono font-semibold">
+          ⏰ ${escapeHtml(slot)}
+          <button type="button" data-remove-time="${escapeHtml(slot)}" class="text-indigo-500 hover:text-rose-600 font-bold cursor-pointer">×</button>
+        </span>
+      `).join('');
+    }
+
     function resetHabitForm(collapse = true) {
       editingHabit = null;
       pendingDeleteHabitId = null;
       selectedWeeklyDays.clear();
+      selectedTimeSlots = [];
       document.getElementById('habit-form').reset();
       document.getElementById('habit-form-heading').textContent = 'Add or Edit Habit';
       document.getElementById('btn-cancel-edit').classList.add('hidden');
       document.getElementById('habit-duo').disabled = false;
-      document.getElementById('weekly-days-picker').classList.add('hidden');
       document.getElementById('time-dropdown-menu').classList.add('hidden');
+      syncFrequencySubPickers('Daily');
       syncWeeklyDayPills();
+      renderTimeSlotChips();
       if (collapse) setHabitFormOpen(false);
     }
 
@@ -2458,7 +2572,25 @@
     });
 
     document.getElementById('habit-frequency').addEventListener('change', (e) => {
-      document.getElementById('weekly-days-picker').classList.toggle('hidden', e.target.value !== 'Weekly');
+      syncFrequencySubPickers(e.target.value);
+    });
+
+    document.getElementById('btn-add-time-slot').addEventListener('click', () => {
+      const val = document.getElementById('habit-time').value.trim();
+      if (!isValid24hTime(val)) return showToast('Enter a valid 4-digit 24h time (0000-2359).');
+      if (!selectedTimeSlots.includes(val)) {
+        selectedTimeSlots = [...selectedTimeSlots, val].sort();
+      }
+      document.getElementById('habit-time').value = '';
+      document.getElementById('time-dropdown-menu').classList.add('hidden');
+      renderTimeSlotChips();
+    });
+
+    document.getElementById('habit-time-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-time]');
+      if (!btn) return;
+      selectedTimeSlots = selectedTimeSlots.filter((t) => t !== btn.dataset.removeTime);
+      renderTimeSlotChips();
     });
 
     document.getElementById('weekly-days-picker').addEventListener('click', (e) => {
@@ -2503,18 +2635,25 @@
       const title = document.getElementById('habit-title').value.trim();
       const goal = document.getElementById('habit-goal').value.trim();
       const frequency = document.getElementById('habit-frequency').value;
-      const reminderTime = document.getElementById('habit-time').value.trim();
+      const typedTime = document.getElementById('habit-time').value.trim();
       const isPrivate = document.getElementById('habit-private').checked;
       const duoPartnerUid = isPrivate ? '' : document.getElementById('habit-duo').value;
-      const weeklyDays = frequency === 'Weekly' ? Array.from(selectedWeeklyDays).sort((a, b) => a - b) : [];
+      const needsDays = frequency === 'Weekly' || frequency === 'Biweekly';
+      const weeklyDays = needsDays ? Array.from(selectedWeeklyDays).sort((a, b) => a - b) : [];
+      const monthlyDay = frequency === 'Monthly' ? Math.min(31, Math.max(1, Number(document.getElementById('habit-monthly-day').value) || 1)) : null;
+      const yearlyMonth = frequency === 'Yearly' ? Math.min(12, Math.max(1, Number(document.getElementById('habit-yearly-month').value) || 1)) : null;
+      const yearlyDay = frequency === 'Yearly' ? Math.min(31, Math.max(1, Number(document.getElementById('habit-yearly-day').value) || 1)) : null;
 
       if (!title) return showToast('Enter a habit name.');
-      if (reminderTime && !isValid24hTime(reminderTime)) {
+      if (typedTime && !isValid24hTime(typedTime)) {
         return showToast('Enter a valid 24h time between 0000 and 2359.');
       }
-      if (frequency === 'Weekly' && weeklyDays.length === 0) {
-        return showToast('Select at least one day for a Weekly habit.');
+      if (needsDays && weeklyDays.length === 0) {
+        return showToast(`Select at least one day for a ${frequency} habit.`);
       }
+
+      const reminderTimes = [...new Set([...selectedTimeSlots, ...(typedTime ? [typedTime] : [])])].sort();
+      const reminderTime = reminderTimes[0] || '';
 
       let previousDuoUid = '';
       if (editingHabit) {
@@ -2523,7 +2662,10 @@
         if (idx !== -1) {
           const existing = oldList[idx];
           previousDuoUid = existing.duoPartnerUid || '';
-          const updated = { ...existing, title, goal, frequency, reminderTime, duoPartnerUid, isPrivate, weeklyDays };
+          const updated = {
+            ...existing, title, goal, frequency, reminderTime, reminderTimes,
+            duoPartnerUid, isPrivate, weeklyDays, monthlyDay, yearlyMonth, yearlyDay
+          };
           if (editingHabit.isPrivate === isPrivate) {
             oldList[idx] = updated;
           } else {
@@ -2534,7 +2676,8 @@
       } else {
         const newHabit = {
           id: generateId(),
-          title, goal, frequency, reminderTime, duoPartnerUid, isPrivate, weeklyDays,
+          title, goal, frequency, reminderTime, reminderTimes, duoPartnerUid, isPrivate,
+          weeklyDays, monthlyDay, yearlyMonth, yearlyDay,
           streak: 0, lastCompleted: null,
           completedDates: [], retroDates: [], missedDates: [],
           createdAtDate: toDateKey()
@@ -2594,14 +2737,21 @@
         document.getElementById('btn-cancel-edit').classList.remove('hidden');
         document.getElementById('habit-title').value = target.title;
         document.getElementById('habit-goal').value = target.goal || '';
-        document.getElementById('habit-frequency').value = target.frequency || 'Daily';
-        document.getElementById('habit-time').value = target.reminderTime || '';
+        const freq = target.frequency || 'Daily';
+        document.getElementById('habit-frequency').value = freq;
+        const times = getHabitReminderTimes(target);
+        selectedTimeSlots = times.length > 1 ? [...times] : [];
+        document.getElementById('habit-time').value = times.length === 1 ? times[0] : '';
+        document.getElementById('habit-monthly-day').value = target.monthlyDay || 1;
+        document.getElementById('habit-yearly-month').value = target.yearlyMonth || 1;
+        document.getElementById('habit-yearly-day').value = target.yearlyDay || 1;
         document.getElementById('habit-private').checked = isPriv;
         document.getElementById('habit-duo').disabled = isPriv;
         document.getElementById('habit-duo').value = isPriv ? '' : (target.duoPartnerUid || '');
         selectedWeeklyDays = new Set(target.weeklyDays || []);
-        document.getElementById('weekly-days-picker').classList.toggle('hidden', target.frequency !== 'Weekly');
+        syncFrequencySubPickers(freq);
         syncWeeklyDayPills();
+        renderTimeSlotChips();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
@@ -2830,8 +2980,7 @@
           try {
             await deleteDoc(doc(db, 'checkins', postId));
             liveMsPosts.delete(postId);
-            liveCreatedAtPosts.delete(postId);
-            liveFallbackPosts.delete(postId);
+            legacyBackfillPosts.delete(postId);
             rebuildMergedFeed();
             showToast('Check-in deleted.');
           } catch (err) {
@@ -3007,9 +3156,10 @@
       renderFriendsModal();
     };
     document.getElementById('btn-copy-code').onclick = async () => {
-      if (!currentProfile.friendCode) return showToast('Sign in to get a Friend Code.');
+      const code = getMyFriendCode();
+      if (!code) return showToast('Sign in to get a Friend Code.');
       try {
-        await navigator.clipboard.writeText(currentProfile.friendCode);
+        await navigator.clipboard.writeText(code);
         showToast('Friend code copied!');
       } catch {
         codeRevealed = true;
@@ -3023,20 +3173,27 @@
       if (!requireVerifiedForSocial()) return;
       const code = document.getElementById('friend-code-input').value.trim().toUpperCase();
       try {
-        const q = query(collection(db, 'profiles'), where('friendCode', '==', code), limit(1));
-        const snap = await getDocs(q);
-        if (snap.empty) return showToast('No friend found with that code.');
-        const targetDoc = snap.docs[0];
-        if (targetDoc.id === currentUser.uid) return showToast('That is your own code.');
+        let targetUid = '';
+        const codeSnap = await getDoc(doc(db, 'friend_codes', code));
+        if (codeSnap.exists() && codeSnap.data()?.uid) {
+          targetUid = codeSnap.data().uid;
+        } else {
+          // Backwards compatibility for friends on older versions
+          const q = query(collection(db, 'profiles'), where('friendCode', '==', code), limit(1));
+          const snap = await getDocs(q);
+          if (!snap.empty) targetUid = snap.docs[0].id;
+        }
+        if (!targetUid) return showToast('No friend found with that code.');
+        if (targetUid === currentUser.uid) return showToast('That is your own code.');
 
-        locallyRemovedFriends.delete(targetDoc.id);
+        locallyRemovedFriends.delete(targetUid);
         await setDoc(doc(db, 'profiles', currentUser.uid), {
-          friends: arrayUnion(targetDoc.id)
+          friends: arrayUnion(targetUid)
         }, { merge: true });
-        currentProfile.friends = [...new Set([...(currentProfile.friends || []), targetDoc.id])];
+        currentProfile.friends = [...new Set([...(currentProfile.friends || []), targetUid])];
         await sendNotificationDoc({
           type: 'friend_added',
-          toUid: targetDoc.id,
+          toUid: targetUid,
           targetCode: code,
           title: 'New Friend!',
           body: `${getProfileName(currentProfile)} added you on SidebySide.`
@@ -3087,7 +3244,7 @@
       const dismissBtn = e.target.closest('[data-dismiss-duo]');
       if (!acceptBtn && !dismissBtn) return;
       const idx = Number((acceptBtn || dismissBtn).dataset.acceptDuo ?? (acceptBtn || dismissBtn).dataset.dismissDuo);
-      const invite = (currentProfile.duoInvites || [])[idx];
+      const invite = getMyDuoInvites()[idx];
       if (!invite || !currentUser) return;
 
       try {
@@ -3099,6 +3256,7 @@
             frequency: invite.frequency || 'Daily',
             weeklyDays: Array.isArray(invite.weeklyDays) ? invite.weeklyDays : [],
             reminderTime: '',
+            reminderTimes: [],
             duoPartnerUid: invite.fromUid,
             isPrivate: false,
             streak: 0,
@@ -3111,10 +3269,16 @@
           await persistPublicProfile({ habits: currentProfile.habits });
           showToast(`Joined "${invite.habitTitle}"!`);
         }
-        await setDoc(doc(db, 'profiles', currentUser.uid), {
-          duoInvites: arrayRemove(invite)
-        }, { merge: true });
-        currentProfile.duoInvites = currentProfile.duoInvites.filter((_, i) => i !== idx);
+        await Promise.allSettled([
+          setDoc(doc(db, 'profiles', currentUser.uid, 'private_data', 'account'), {
+            duoInvites: arrayRemove(invite)
+          }, { merge: true }),
+          setDoc(doc(db, 'profiles', currentUser.uid), {
+            duoInvites: arrayRemove(invite)
+          }, { merge: true })
+        ]);
+        privateAccount.duoInvites = (privateAccount.duoInvites || []).filter((x) => x !== invite);
+        currentProfile.duoInvites = (currentProfile.duoInvites || []).filter((x) => x !== invite);
         renderAll();
       } catch (err) {
         showToast('Action failed: ' + err.message);
@@ -3226,6 +3390,7 @@
       hasChosenLocal = true;
       if (currentUser) {
         try {
+          clearUserSnapshotCache(currentUser.uid);
           await signOut(auth);
           showToast('Switched to Local Mode.');
         } catch (err) {
@@ -3238,6 +3403,7 @@
     document.getElementById('btn-signout').onclick = async () => {
       hasChosenLocal = false;
       try {
+        if (currentUser) clearUserSnapshotCache(currentUser.uid);
         await signOut(auth);
         showToast('Signed out.');
       } catch (err) {
@@ -3257,6 +3423,9 @@
       if (!currentUser) return;
       try {
         await currentUser.reload();
+        if (currentUser.emailVerified) {
+          await currentUser.getIdToken(true);
+        }
         document.getElementById('verify-banner').classList.toggle('hidden', currentUser.emailVerified);
         showToast(currentUser.emailVerified ? 'Email verified!' : 'Still unverified — check your inbox.');
       } catch (err) {
@@ -3267,20 +3436,17 @@
     // ==================== AUTH & FAST REALTIME SYNC ====================
     function stopRealtimeListeners() {
       if (unsubProfiles) { unsubProfiles(); unsubProfiles = null; }
+      if (unsubPrivateAccount) { unsubPrivateAccount(); unsubPrivateAccount = null; }
       if (unsubPrivateHabits) { unsubPrivateHabits(); unsubPrivateHabits = null; }
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
-      if (unsubFeedLegacy) { unsubFeedLegacy(); unsubFeedLegacy = null; }
-      if (unsubFeedFallback) { unsubFeedFallback(); unsubFeedFallback = null; }
       if (unsubJournal) { unsubJournal(); unsubJournal = null; }
       allProfiles.clear();
       liveMsPosts.clear();
-      liveCreatedAtPosts.clear();
-      liveFallbackPosts.clear();
+      legacyBackfillPosts.clear();
       reactingPostIds.clear();
       locallyRemovedFriends.clear();
       rawMsCount = 0;
       rawLegacyCount = 0;
-      rawFallbackCount = 0;
       hasLiveProfileSnapshot = false;
       hasMigratedPublicIds = false;
       hasMigratedPrivateIds = false;
@@ -3291,6 +3457,7 @@
       stopTimerLoop();
       setSyncIndicator(false);
       timerHabit = null;
+      privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [] };
       document.getElementById('modal-timer').classList.add('hidden');
       try {
         const rawProf = JSON.parse(localStorage.getItem(LOCAL_PROFILE_KEY) || 'null') || defaultProfile();
@@ -3310,8 +3477,7 @@
 
     function rebuildMergedFeed() {
       const merged = new Map();
-      for (const [id, p] of liveFallbackPosts.entries()) merged.set(id, p);
-      for (const [id, p] of liveCreatedAtPosts.entries()) merged.set(id, p);
+      for (const [id, p] of legacyBackfillPosts.entries()) merged.set(id, p);
       for (const [id, p] of liveMsPosts.entries()) merged.set(id, p);
       feedPosts = Array.from(merged.values()).sort((a, b) => getPostTimeMs(b) - getPostTimeMs(a));
       saveUserSnapshotCache();
@@ -3323,48 +3489,38 @@
       }
     }
 
-    function startFallbackFeedListener() {
-      if (unsubFeedFallback) return;
-      const qFallback = query(collection(db, 'checkins'), limit(feedLimit));
-      unsubFeedFallback = onSnapshot(qFallback, (snap) => {
-        rawFallbackCount = snap.size;
-        liveFallbackPosts.clear();
-        snap.docs.forEach((d) => liveFallbackPosts.set(d.id, { ...d.data(), id: d.id }));
+    async function backfillLegacyPostsOnce(seq) {
+      try {
+        const qLegacy = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'), limit(feedLimit));
+        const snap = await getDocs(qLegacy);
+        if (seq !== authSessionSeq || !currentUser) return;
+        rawLegacyCount = snap.size;
+        legacyBackfillPosts.clear();
+        snap.docs.forEach((d) => legacyBackfillPosts.set(d.id, { ...d.data(), id: d.id }));
         rebuildMergedFeed();
-      }, () => {});
+      } catch {}
     }
 
-    function subscribeFeed() {
+    function subscribeFeed(seq = authSessionSeq) {
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
-      if (unsubFeedLegacy) { unsubFeedLegacy(); unsubFeedLegacy = null; }
-      if (unsubFeedFallback) { unsubFeedFallback(); unsubFeedFallback = null; }
       liveMsPosts.clear();
-      liveCreatedAtPosts.clear();
-      liveFallbackPosts.clear();
+      legacyBackfillPosts.clear();
       rawMsCount = 0;
       rawLegacyCount = 0;
-      rawFallbackCount = 0;
 
-      // Live listener 1: v2.2+ checkins with createdAtMs
+      // Single live listener on modern createdAtMs posts + one-time legacy backfill
       const qMs = query(collection(db, 'checkins'), orderBy('createdAtMs', 'desc'), limit(feedLimit));
       unsubFeedMs = onSnapshot(qMs, (snap) => {
+        if (seq !== authSessionSeq || !currentUser) return;
         rawMsCount = snap.size;
         liveMsPosts.clear();
         snap.docs.forEach((d) => liveMsPosts.set(d.id, { ...d.data(), id: d.id }));
         rebuildMergedFeed();
-      }, () => {});
+      }, (err) => {
+        if (seq === authSessionSeq) showToast('Could not load feed: ' + err.message);
+      });
 
-      // Live listener 2: v1.x-v2.1 checkins with createdAt Timestamp
-      const qLegacy = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'), limit(feedLimit));
-      unsubFeedLegacy = onSnapshot(qLegacy, (snap) => {
-        rawLegacyCount = snap.size;
-        liveCreatedAtPosts.clear();
-        snap.docs.forEach((d) => liveCreatedAtPosts.set(d.id, { ...d.data(), id: d.id }));
-        rebuildMergedFeed();
-      }, () => {});
-
-      // Live listener 3: undated checkins fallback so no post is hidden
-      startFallbackFeedListener();
+      backfillLegacyPostsOnce(seq);
     }
 
     function startRealtimeListeners(uid, seq) {
@@ -3398,7 +3554,21 @@
         if (seq === authSessionSeq) showToast('Could not load profiles: ' + err.message);
       });
 
-      // 2. Live owner-only private habits listener (multi-device sync)
+      // 2. Live owner-only private account listener (friendCode, duoInvites, fcmTokens)
+      unsubPrivateAccount = onSnapshot(doc(db, 'profiles', uid, 'private_data', 'account'), (snap) => {
+        if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
+        const data = snap.exists() ? snap.data() : {};
+        privateAccount = {
+          friendCode: data.friendCode || privateAccount.friendCode || '',
+          duoInvites: Array.isArray(data.duoInvites) ? data.duoInvites : [],
+          fcmTokens: Array.isArray(data.fcmTokens) ? data.fcmTokens : []
+        };
+        saveUserSnapshotCache();
+        renderFriendsStrip();
+        renderFriendsModal();
+      }, () => {});
+
+      // 3. Live owner-only private habits listener
       unsubPrivateHabits = onSnapshot(doc(db, 'profiles', uid, 'private_data', 'habits'), (snap) => {
         if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
         const normPriv = normalizeHabitList(snap.data()?.items, true);
@@ -3411,10 +3581,10 @@
         renderAll();
       }, () => {});
 
-      // 3. Live check-ins feed (modern + legacy + undated)
-      subscribeFeed();
+      // 4. Single live check-ins feed + one-time legacy backfill
+      subscribeFeed(seq);
 
-      // 4. Live private journal listener
+      // 5. Live private journal listener
       unsubJournal = onSnapshot(collection(db, 'profiles', uid, 'journal_entries'), (snap) => {
         if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
         journalEntries = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -3425,10 +3595,15 @@
 
     onAuthStateChanged(auth, async (user) => {
       const seq = ++authSessionSeq;
+      const prevUid = lastSignedInUid;
       currentUser = user;
       feedLimit = 50;
 
       if (!user) {
+        if (prevUid) {
+          clearUserSnapshotCache(prevUid);
+          lastSignedInUid = null;
+        }
         document.getElementById('verify-banner').classList.add('hidden');
         codeRevealed = false;
         loadLocalMode();
@@ -3438,10 +3613,11 @@
         return;
       }
 
+      lastSignedInUid = user.uid;
       document.getElementById('modal-auth').classList.add('hidden');
       document.getElementById('verify-banner').classList.toggle('hidden', user.emailVerified);
 
-      // Step 1: Clear any local-mode data before loading the signed-in account
+      // Step 1: Load user snapshot cache or clean slate (never leak local-mode data)
       const hadCache = loadUserSnapshotCache(user.uid);
       if (!hadCache) {
         const initName = pendingSignupName || user.displayName || (user.email || 'Friend').split('@')[0];
@@ -3451,6 +3627,7 @@
           displayName: initName,
           name: initName
         };
+        privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [] };
         privateHabits = [];
         journalEntries = [];
         feedPosts = [];
@@ -3459,16 +3636,21 @@
       renderAll();
       startRealtimeListeners(user.uid, seq);
 
-      // Step 2: Ensure profile doc exists and patch timezone/friendCode without overwriting newer live snapshots
+      // Step 2: Check authoritative server profile (prevents offline empty-profile overwrites)
       try {
         const profRef = doc(db, 'profiles', user.uid);
-        const snap = await getDoc(profRef);
+        const acctRef = doc(db, 'profiles', user.uid, 'private_data', 'account');
+        const [profSnap, acctSnap] = await Promise.all([
+          getDocFromServer(profRef),
+          getDocFromServer(acctRef).catch(() => null)
+        ]);
         if (seq !== authSessionSeq || currentUser?.uid !== user.uid) return;
 
         const deviceTz = getDeviceTimezone();
+        const existingAcct = acctSnap && acctSnap.exists() ? acctSnap.data() : {};
 
-        if (snap.exists()) {
-          const data = snap.data();
+        if (profSnap.exists()) {
+          const data = profSnap.data();
           const resolvedName = getProfileName(data, pendingSignupName || (user.email || 'Friend').split('@')[0]);
           const normPub = normalizeHabitList(data.habits, false);
 
@@ -3483,36 +3665,71 @@
             };
           }
 
-          const patch = {};
+          let code = existingAcct.friendCode || data.friendCode || '';
+          if (!code) {
+            const prefix = resolvedName.replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase() || 'FRIEND';
+            code = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+          }
+          privateAccount.friendCode = code;
+
+          // Migrate sensitive fields (friendCode, fcmTokens, duoInvites) into owner-only private_data/account + friend_codes/{CODE}
+          const acctPatch = { friendCode: code, timezone: deviceTz };
+          const legacyTokens = [
+            ...(Array.isArray(data.fcmTokens) ? data.fcmTokens : []),
+            ...(data.fcmToken ? [data.fcmToken] : [])
+          ].filter(Boolean);
+          if (legacyTokens.length) acctPatch.fcmTokens = arrayUnion(...legacyTokens);
+          if (Array.isArray(data.duoInvites) && data.duoInvites.length) {
+            acctPatch.duoInvites = arrayUnion(...data.duoInvites);
+          }
+
+          await Promise.all([
+            setDoc(acctRef, acctPatch, { merge: true }),
+            setDoc(doc(db, 'friend_codes', code), { uid: user.uid, updatedAtMs: Date.now() }, { merge: true })
+          ]);
+
+          const pubPatch = {};
           if (normPub.migrated && !hasMigratedPublicIds) {
             hasMigratedPublicIds = true;
-            patch.habits = normPub.items;
+            pubPatch.habits = normPub.items;
           }
           if (data.timezone !== deviceTz) {
             currentProfile.timezone = deviceTz;
-            patch.timezone = deviceTz;
+            pubPatch.timezone = deviceTz;
           }
-          if (!data.friendCode) {
-            const prefix = resolvedName.replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase() || 'FRIEND';
-            const newCode = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
-            currentProfile.friendCode = newCode;
-            patch.friendCode = newCode;
-          }
-          if (Object.keys(patch).length) {
-            await setDoc(profRef, patch, { merge: true });
+          // Strip sensitive legacy fields from public profile after safe migration
+          if ('friendCode' in data) pubPatch.friendCode = deleteField();
+          if ('fcmToken' in data) pubPatch.fcmToken = deleteField();
+          if ('fcmTokens' in data) pubPatch.fcmTokens = deleteField();
+          if ('duoInvites' in data) pubPatch.duoInvites = deleteField();
+          if ('lastSentReminders' in data) pubPatch.lastSentReminders = deleteField();
+
+          if (Object.keys(pubPatch).length) {
+            await setDoc(profRef, pubPatch, { merge: true });
           }
         } else {
+          // Confirmed non-existent on server: create brand-new profile + private account + friend_codes lookup
           const fallbackName = pendingSignupName || user.displayName || (user.email || 'Friend').split('@')[0];
           const prefix = fallbackName.replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase() || 'FRIEND';
-          currentProfile = {
-            ...defaultProfile(),
+          const newCode = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+          const newPublicProfile = {
             uid: user.uid,
             displayName: fallbackName,
             name: fallbackName,
-            friendCode: `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
+            habits: [],
+            friends: [],
+            freezeTokens: 0,
+            xp: 0,
             timezone: deviceTz
           };
-          await setDoc(profRef, currentProfile, { merge: true });
+          currentProfile = { ...defaultProfile(), ...newPublicProfile };
+          privateAccount = { friendCode: newCode, duoInvites: [], fcmTokens: [] };
+
+          await Promise.all([
+            setDoc(profRef, newPublicProfile, { merge: true }),
+            setDoc(acctRef, { friendCode: newCode, duoInvites: [], fcmTokens: [], timezone: deviceTz }, { merge: true }),
+            setDoc(doc(db, 'friend_codes', newCode), { uid: user.uid, updatedAtMs: Date.now() }, { merge: true })
+          ]);
         }
 
         if (seq !== authSessionSeq || currentUser?.uid !== user.uid) return;
@@ -3523,7 +3740,8 @@
       } catch (err) {
         if (seq !== authSessionSeq) return;
         pendingSignupName = null;
-        if (!hadCache) showToast('Could not load account: ' + err.message);
+        // Offline or server unavailable: keep cached/live state intact, never overwrite cloud doc
+        if (!hadCache) showToast('Offline or sync delayed — will retry automatically.');
       } finally {
         if (seq === authSessionSeq) setSyncIndicator(false);
       }

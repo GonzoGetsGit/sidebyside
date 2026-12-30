@@ -34,13 +34,32 @@
       0% { transform: translateY(0) rotate(0deg); opacity: 1; }
       100% { transform: translateY(90vh) rotate(540deg); opacity: 0; }
     }
+    /* Offline/CDN resilience fallback primitives */
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; }
+    .hidden { display: none !important; }
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .bottom-0 { bottom: 0; }
+    .inset-x-0 { left: 0; right: 0; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .bg-white { background-color: #ffffff; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen pb-32">
   <!-- Toast (pointer-events-none so it never blocks taps) -->
   <div id="toast" role="status" aria-live="polite" class="hidden pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 max-w-[90vw] bg-slate-900 text-white text-xs px-4 py-2 rounded-full shadow-lg z-50 text-center"></div>
 
-  <!-- Compact Top Header (Friends & Auth always 1 tap away) -->
+  <!-- Compact Top Header (Profile & Auth always 1 tap away at top right) -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
     <div class="max-w-4xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
@@ -48,7 +67,7 @@
         <span id="sync-pill" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 animate-pulse">Syncing...</span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="btn-header-friends" class="px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">👥 Friends</button>
+        <button type="button" id="btn-header-profile" class="px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold max-w-[160px] truncate cursor-pointer">👤 Profile</button>
         <button type="button" id="btn-header-auth" class="hidden px-3 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Sign In</button>
       </div>
     </div>
@@ -81,6 +100,7 @@
               <p id="today-date-label" class="text-xs text-slate-400"></p>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              <button type="button" id="btn-toggle-due-today" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Due Today</button>
               <button type="button" id="btn-toggle-hide-done" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Hide Done</button>
               <span id="freeze-pill" class="text-xs font-semibold px-2 py-1 rounded-full bg-sky-50 text-sky-700">❄️ 0</span>
               <span id="xp-pill" class="text-xs font-bold px-2 py-1 rounded-full bg-indigo-50 text-indigo-700">0 XP</span>
@@ -101,6 +121,10 @@
             <button type="button" data-mood="😴" class="px-2.5 py-1 rounded-lg bg-slate-100 cursor-pointer" title="Tired">😴</button>
           </div>
           <textarea id="checkin-note" rows="2" maxlength="500" placeholder="How did it go today?" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
+          <label class="flex items-center gap-2 text-xs text-slate-600 select-none cursor-pointer">
+            <input id="checkin-auto-complete" type="checkbox" checked class="rounded border-slate-300" />
+            <span>Also check off this habit for today</span>
+          </label>
           <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer">Post Check-in</button>
         </form>
       </div>
@@ -308,41 +332,45 @@
       </div>
     </section>
 
-    <!-- ==================== PROFILE VIEW ==================== -->
-    <section id="view-profile" class="hidden space-y-4">
+    <!-- ==================== FRIENDS VIEW (4th Bottom Tab) ==================== -->
+    <section id="view-friends" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="font-bold text-lg">Profile &amp; Sync</h2>
-          <span id="profile-status-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Local Mode</span>
+          <div>
+            <h2 class="font-bold text-lg leading-tight">Friends &amp; Friend Code</h2>
+            <p class="text-[11px] text-slate-400">Share your code to connect with friends</p>
+          </div>
+          <span id="friends-count-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">0 Friends</span>
         </div>
-        <input id="profile-name" maxlength="40" placeholder="Display Name" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm" />
-        <div class="flex flex-wrap gap-2">
-          <button type="button" id="btn-save-profile" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Save Profile</button>
-          <button type="button" id="btn-profile-friends" class="border border-indigo-200 text-indigo-700 bg-indigo-50 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">👥 Friends &amp; Code</button>
-          <button type="button" id="btn-enable-push" class="hidden border border-indigo-200 text-indigo-700 bg-indigo-50 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">🔔 Enable Reminders</button>
-          <button type="button" id="btn-export-ics" class="border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Sync / Export .ics</button>
-          <button type="button" id="btn-open-feedback" class="border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">💬 Send Feedback</button>
-          <button type="button" id="btn-profile-auth" class="border border-indigo-200 text-indigo-700 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Sign In / Join</button>
-          <button type="button" id="btn-local-mode" class="border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Keep it local</button>
-          <button type="button" id="btn-signout" class="hidden border border-rose-200 text-rose-600 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer">Sign Out</button>
+
+        <div class="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-xs border border-slate-200/70">
+          <span id="my-friend-code-display" class="font-mono font-semibold">••••••••</span>
+          <div class="flex gap-3">
+            <button type="button" id="btn-reveal-code" class="text-indigo-600 font-semibold cursor-pointer">Reveal</button>
+            <button type="button" id="btn-copy-code" class="text-indigo-600 font-semibold cursor-pointer">Copy</button>
+          </div>
         </div>
+
+        <form id="add-friend-form" class="flex gap-2">
+          <input id="friend-code-input" required placeholder="Enter friend code (e.g., ALEX-1234)" class="flex-1 border border-slate-200 rounded-xl p-2.5 text-sm uppercase" />
+          <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">Add Friend</button>
+        </form>
       </div>
 
-      <!-- Local Calendar Sync Setup -->
+      <div id="duo-invites-section" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-indigo-200 space-y-2.5">
+        <h3 class="font-bold text-base">Duo Habit Invites</h3>
+        <div id="duo-invites-list" class="space-y-2"></div>
+      </div>
+
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
-        <h3 class="font-bold text-base">Local Calendar Setup (.ics)</h3>
-        <div id="cal-os-tabs" class="flex gap-1.5 text-xs">
-          <button type="button" data-cal-os="ios" class="px-3 py-1 rounded-full bg-indigo-600 text-white font-semibold cursor-pointer">iOS</button>
-          <button type="button" data-cal-os="android" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold cursor-pointer">Android</button>
-          <button type="button" data-cal-os="linux" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold cursor-pointer">Linux</button>
-        </div>
-        <p id="cal-os-instructions" class="text-xs text-slate-600 leading-relaxed"></p>
+        <h3 class="font-bold text-base">Your Friends</h3>
+        <div id="friends-list" class="space-y-2.5"></div>
       </div>
     </section>
 
     <!-- Bottom-center Version Ticker + Quick Feedback Link -->
     <footer class="text-center text-[11px] text-slate-400 pt-2 flex items-center justify-center gap-3">
-      <span>SidebySide v2.6</span>
+      <span>SidebySide v2.8</span>
       <span>•</span>
       <button type="button" id="btn-footer-feedback" class="underline hover:text-indigo-600 cursor-pointer">Feedback</button>
     </footer>
@@ -378,33 +406,79 @@
     </div>
   </div>
 
-  <!-- FRIENDS MODAL (Friend Code strictly inside this modal) -->
-  <div id="modal-friends" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl p-5 max-w-sm w-full max-h-[85vh] overflow-y-auto space-y-4 shadow-xl">
-      <div class="flex justify-between items-center">
-        <h3 class="font-bold text-base">Friends &amp; Friend Code</h3>
-        <button type="button" id="btn-close-friends" class="text-slate-400 text-sm font-semibold cursor-pointer">Close</button>
+  <!-- PROFILE & SETTINGS MODAL (Opened from top-right header button) -->
+  <div id="modal-profile" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl p-5 max-w-md w-full max-h-[88vh] overflow-y-auto space-y-4 shadow-xl">
+      <div class="flex justify-between items-center gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="font-bold text-base">Profile &amp; Settings</h3>
+          <span id="profile-status-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Local Mode</span>
+        </div>
+        <button type="button" id="btn-close-profile" class="text-slate-400 text-sm font-semibold cursor-pointer">Close</button>
       </div>
-      <div class="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-xs">
-        <span id="my-friend-code-display" class="font-mono font-semibold">••••••••</span>
-        <div class="flex gap-3">
-          <button type="button" id="btn-reveal-code" class="text-indigo-600 font-semibold cursor-pointer">Reveal</button>
-          <button type="button" id="btn-copy-code" class="text-indigo-600 font-semibold cursor-pointer">Copy</button>
+
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
+        <span id="profile-stats-summary" class="font-semibold text-slate-700">0 XP • ❄️ 0 Freeze</span>
+        <span id="profile-email-display" class="text-slate-400 truncate max-w-[160px]"></span>
+      </div>
+
+      <div class="space-y-2">
+        <label for="profile-name" class="text-xs font-semibold text-slate-600">Display Name</label>
+        <div class="flex gap-2">
+          <input id="profile-name" maxlength="40" placeholder="Display Name" class="flex-1 border border-slate-200 rounded-xl p-2.5 text-sm" />
+          <button type="button" id="btn-save-profile" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-semibold shrink-0 cursor-pointer">Save</button>
         </div>
       </div>
-      <form id="add-friend-form" class="flex gap-2">
-        <input id="friend-code-input" required placeholder="FRIEND-1234" class="flex-1 border border-slate-200 rounded-xl p-2 text-sm uppercase" />
-        <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">Add</button>
-      </form>
 
-      <div id="duo-invites-section" class="hidden space-y-2 border-t pt-3">
-        <h4 class="font-bold text-xs uppercase tracking-wide text-slate-400">Duo Invites</h4>
-        <div id="duo-invites-list" class="space-y-2"></div>
+      <div id="push-blocked-help" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+        <div class="font-bold">Notifications are blocked on this device</div>
+        <p>On iPhone, open <strong>Settings &gt; Notifications &gt; SidebySide</strong> and turn on <strong>Allow Notifications</strong>, then tap Enable Reminders again.</p>
       </div>
 
-      <div class="space-y-2 border-t pt-3">
-        <h4 class="font-bold text-xs uppercase tracking-wide text-slate-400">Your Friends</h4>
-        <div id="friends-list" class="space-y-2"></div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="btn-enable-push" class="hidden border border-indigo-200 text-indigo-700 bg-indigo-50 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">🔔 Enable Reminders</button>
+        <button type="button" id="btn-export-ics" class="border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">Sync / Export .ics</button>
+        <button type="button" id="btn-export-backup" class="border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">⬇ Backup JSON</button>
+        <button type="button" id="btn-import-backup" class="border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">⬆ Restore JSON</button>
+        <input id="backup-file-input" type="file" accept="application/json,.json" class="hidden" />
+        <button type="button" id="btn-open-feedback" class="border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">💬 Send Feedback</button>
+        <button type="button" id="btn-profile-auth" class="border border-indigo-200 text-indigo-700 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">Sign In / Join</button>
+        <button type="button" id="btn-local-mode" class="border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">Keep it local</button>
+        <button type="button" id="btn-signout" class="hidden border border-rose-200 text-rose-600 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer">Sign Out</button>
+      </div>
+
+      <div class="border-t border-slate-100 pt-3 space-y-2">
+        <h4 class="font-bold text-xs uppercase tracking-wide text-slate-400">Local Calendar Setup (.ics)</h4>
+        <div id="cal-os-tabs" class="flex gap-1.5 text-xs">
+          <button type="button" data-cal-os="ios" class="px-3 py-1 rounded-full bg-indigo-600 text-white font-semibold cursor-pointer">iOS</button>
+          <button type="button" data-cal-os="android" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold cursor-pointer">Android</button>
+          <button type="button" data-cal-os="linux" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold cursor-pointer">Linux</button>
+        </div>
+        <p id="cal-os-instructions" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+
+      <!-- Account Security: Change Password & Delete Account -->
+      <div id="account-security-section" class="hidden border-t border-slate-100 pt-3 space-y-3">
+        <h4 class="font-bold text-xs uppercase tracking-wide text-slate-400">Account Security</h4>
+        <form id="change-password-form" class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="cp-current" type="password" required minlength="6" placeholder="Current password" autocomplete="current-password" class="border border-slate-200 rounded-xl p-2 text-xs" />
+            <input id="cp-new" type="password" required minlength="6" placeholder="New password (6+)" autocomplete="new-password" class="border border-slate-200 rounded-xl p-2 text-xs" />
+          </div>
+          <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">Change Password</button>
+        </form>
+
+        <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-rose-800">Delete Account</span>
+            <button type="button" id="btn-toggle-delete-account" class="text-xs text-rose-700 underline font-semibold cursor-pointer">Show</button>
+          </div>
+          <form id="delete-account-form" class="hidden space-y-2">
+            <p class="text-[11px] text-rose-700">Deletes your profile, habits, private journal, and login permanently.</p>
+            <input id="del-acct-password" type="password" required minlength="6" placeholder="Enter password to confirm" autocomplete="current-password" class="w-full border border-rose-200 bg-white rounded-xl p-2 text-xs" />
+            <button type="submit" class="w-full py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold cursor-pointer">Permanently Delete Account</button>
+          </form>
+        </div>
       </div>
     </div>
   </div>
@@ -481,7 +555,7 @@
           <option value="other">Other</option>
         </select>
         <textarea id="feedback-message" required rows="4" maxlength="1000" placeholder="Describe the issue or idea..." class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
-        <p class="text-[11px] text-slate-400">App version (v2.6) and display mode attach automatically.</p>
+        <p class="text-[11px] text-slate-400">App version (v2.8) and display mode attach automatically.</p>
         <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Submit Feedback</button>
       </form>
     </div>
@@ -499,8 +573,8 @@
       <button type="button" data-nav="view-journal" class="py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-semibold text-slate-500 cursor-pointer">
         <span>📓</span><span>Journal</span>
       </button>
-      <button type="button" data-nav="view-profile" class="py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-semibold text-slate-500 cursor-pointer">
-        <span>👤</span><span>Profile</span>
+      <button type="button" data-nav="view-friends" class="py-2.5 flex flex-col items-center gap-0.5 text-[11px] font-semibold text-slate-500 cursor-pointer">
+        <span>👥</span><span id="nav-friends-label">Friends</span>
       </button>
     </div>
   </nav>
@@ -510,12 +584,13 @@
     import {
       getAuth, onAuthStateChanged, signInWithEmailAndPassword,
       createUserWithEmailAndPassword, sendEmailVerification,
-      sendPasswordResetEmail, signOut
+      sendPasswordResetEmail, signOut, EmailAuthProvider,
+      reauthenticateWithCredential, updatePassword, deleteUser
     } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
     import {
       getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, addDoc, deleteDoc,
-      collection, query, orderBy, limit, where, getDocs, onSnapshot,
-      increment, arrayUnion, arrayRemove, deleteField, Timestamp
+      collection, query, orderBy, limit, where, getDocs, onSnapshot, runTransaction,
+      arrayUnion, arrayRemove, deleteField, Timestamp
     } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import {
       getMessaging, getToken, onMessage, isSupported as isMessagingSupported
@@ -530,7 +605,7 @@
       appId: '1:817542811493:web:c018e7f90de0da6f259b8c'
     };
 
-    const APP_VERSION = 'SidebySide v2.6';
+    const APP_VERSION = 'SidebySide v2.8';
     const VAPID_KEY = 'BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4';
     const REQUIRE_EMAIL_VERIFICATION = true;
     const LOCAL_PROFILE_KEY = 'sidebyside_local_profile_v22';
@@ -538,7 +613,9 @@
     const LOCAL_FEED_KEY = 'sidebyside_local_feed_v22';
     const LOCAL_JOURNAL_KEY = 'sidebyside_local_journal_v23';
     const USER_CACHE_PREFIX = 'sidebyside_user_cache_v24_';
-    const QUICK_REPLIES = ['Proud of you!', "Let's gooo!", 'Right behind you!'];
+    const NUDGE_COOLDOWN_KEY = 'sidebyside_nudge_cooldowns_v28';
+    const DEVICE_FCM_TOKEN_KEY = 'sidebyside_device_fcm_token_v28';
+    const REACTION_EMOJIS = ['🔥', '❤️', '👏', '🎉', '💪', '🙌', '😮', '😂'];
     const DISPOSABLE_DOMAINS = new Set([
       'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
       'throwawaymail.com', 'yopmail.com', 'trashmail.com', 'sharklasers.com'
@@ -602,6 +679,9 @@
     let feedHabitFilter = '';
     let feedLimit = 50;
     let hideDoneHabits = false;
+    let dueTodayOnly = false;
+    let lastRenderedDateKey = '';
+    let localFcmToken = '';
     let selectedMood = '🔥';
     let selectedJournalMood = '😌';
     let selectedWeeklyDays = new Set();
@@ -617,6 +697,7 @@
     let pendingDeleteJournalId = null;
     let pendingRemoveFriendUid = null;
     let viewingFriendUid = null;
+    let openReactionPickerPostId = null;
     const commentDrafts = new Map();
     const nudgeCooldowns = new Map();
     const reactingPostIds = new Set();
@@ -628,7 +709,8 @@
     let rawMsCount = 0;
     let rawLegacyCount = 0;
     let unsubFeedMs = null;
-    let unsubProfiles = null;
+    let unsubMyProfile = null;
+    let unsubFriendProfiles = null;
     let unsubPrivateAccount = null;
     let unsubPrivateHabits = null;
     let unsubJournal = null;
@@ -689,6 +771,177 @@
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeEmojiKey(key) {
+      if (key === 'fire') return '🔥';
+      return String(key || '').trim();
+    }
+
+    function getPostReactionState(post, myUid) {
+      const userMap = {};
+      if (post?.userReactions && typeof post.userReactions === 'object') {
+        for (const [u, em] of Object.entries(post.userReactions)) {
+          const clean = normalizeEmojiKey(em);
+          if (u && clean) userMap[u] = clean;
+        }
+      }
+      // Include legacy reactedBy entries that predate userReactions
+      if (Array.isArray(post?.reactedBy)) {
+        for (const u of post.reactedBy) {
+          if (u && !userMap[u]) userMap[u] = '🔥';
+        }
+      }
+
+      const counts = {};
+      // Start from stored counts (including legacy fire) so historical counts never drop
+      if (post?.reactions && typeof post.reactions === 'object') {
+        for (const [rawKey, rawVal] of Object.entries(post.reactions)) {
+          const em = normalizeEmojiKey(rawKey);
+          const n = Number(rawVal) || 0;
+          if (em && n > 0) counts[em] = (counts[em] || 0) + n;
+        }
+      }
+      // Reconcile against userMap counts (use whichever is higher for each emoji)
+      const userCounts = {};
+      for (const em of Object.values(userMap)) {
+        userCounts[em] = (userCounts[em] || 0) + 1;
+      }
+      for (const [em, c] of Object.entries(userCounts)) {
+        counts[em] = Math.max(counts[em] || 0, c);
+      }
+
+      const myEmoji = myUid && userMap[myUid] ? userMap[myUid] : '';
+      return { userMap, counts, myEmoji };
+    }
+
+    function extractFirstEmoji(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+        const first = [...seg.segment(trimmed)][0]?.segment || '';
+        return first.slice(0, 12);
+      }
+      return Array.from(trimmed)[0] || '';
+    }
+
+    async function reactToPost(postId, chosenEmoji) {
+      const emoji = extractFirstEmoji(chosenEmoji);
+      if (!emoji || reactingPostIds.has(postId)) return;
+      const post = feedPosts.find((p) => p.id === postId);
+      if (!post) return;
+
+      const myUid = currentUser?.uid || 'local';
+      if (currentUser && !requireVerifiedForSocial()) return;
+
+      const prevSnapshot = {
+        reactions: post.reactions ? { ...post.reactions } : {},
+        reactedBy: Array.isArray(post.reactedBy) ? [...post.reactedBy] : [],
+        userReactions: post.userReactions ? { ...post.userReactions } : {}
+      };
+
+      const { userMap, counts, myEmoji } = getPostReactionState(post, myUid);
+      const nextUserMap = { ...userMap };
+      const nextCounts = { ...counts };
+      const isRemoving = myEmoji === emoji;
+
+      if (isRemoving) {
+        delete nextUserMap[myUid];
+        nextCounts[emoji] = Math.max(0, (nextCounts[emoji] || 1) - 1);
+        if (nextCounts[emoji] === 0) delete nextCounts[emoji];
+      } else {
+        if (myEmoji) {
+          nextCounts[myEmoji] = Math.max(0, (nextCounts[myEmoji] || 1) - 1);
+          if (nextCounts[myEmoji] === 0) delete nextCounts[myEmoji];
+        }
+        nextUserMap[myUid] = emoji;
+        nextCounts[emoji] = (nextCounts[emoji] || 0) + 1;
+      }
+
+      const nextReactedBy = Object.keys(nextUserMap);
+
+      // Optimistically update post in memory + caches immediately so numbers always update right away
+      post.userReactions = nextUserMap;
+      post.reactions = nextCounts;
+      post.reactedBy = nextReactedBy;
+      if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+      if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+      openReactionPickerPostId = null;
+      renderFeed();
+      renderScoreboardAndBadges();
+
+      if (!currentUser) {
+        localStorage.setItem(LOCAL_FEED_KEY, JSON.stringify(feedPosts));
+        return;
+      }
+
+      reactingPostIds.add(postId);
+      try {
+        const postRef = doc(db, 'checkins', postId);
+        const committed = await runTransaction(db, async (tx) => {
+          const snap = await tx.get(postRef);
+          if (!snap.exists()) return null;
+          const liveData = snap.data();
+          const state = getPostReactionState(liveData, myUid);
+          const txUserMap = { ...state.userMap };
+          const txCounts = { ...state.counts };
+          const txRemoving = state.myEmoji === emoji;
+
+          if (txRemoving) {
+            delete txUserMap[myUid];
+            txCounts[emoji] = Math.max(0, (txCounts[emoji] || 1) - 1);
+            if (txCounts[emoji] === 0) delete txCounts[emoji];
+          } else {
+            if (state.myEmoji) {
+              txCounts[state.myEmoji] = Math.max(0, (txCounts[state.myEmoji] || 1) - 1);
+              if (txCounts[state.myEmoji] === 0) delete txCounts[state.myEmoji];
+            }
+            txUserMap[myUid] = emoji;
+            txCounts[emoji] = (txCounts[emoji] || 0) + 1;
+          }
+
+          const txReactedBy = Object.keys(txUserMap);
+          tx.update(postRef, {
+            reactions: txCounts,
+            reactedBy: txReactedBy,
+            [`userReactions.${myUid}`]: txRemoving ? deleteField() : emoji
+          });
+          return { reactions: txCounts, reactedBy: txReactedBy, userReactions: txUserMap, removed: txRemoving };
+        });
+
+        if (committed) {
+          post.reactions = committed.reactions;
+          post.reactedBy = committed.reactedBy;
+          post.userReactions = committed.userReactions;
+          if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+          if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+          renderFeed();
+          renderScoreboardAndBadges();
+        }
+        saveUserSnapshotCache();
+
+        const postAuthor = getPostUid(post);
+        if (!isRemoving && postAuthor && postAuthor !== currentUser.uid) {
+          await sendNotificationDoc({
+            type: 'reaction',
+            toUid: postAuthor,
+            title: `${emoji} Check-in Reaction`,
+            body: `${getProfileName(currentProfile)} reacted ${emoji} to your "${getPostHabitTitle(post)}" check-in!`
+          });
+        }
+      } catch (err) {
+        // Revert optimistic update on Firestore failure
+        post.reactions = prevSnapshot.reactions;
+        post.reactedBy = prevSnapshot.reactedBy;
+        post.userReactions = prevSnapshot.userReactions;
+        if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+        if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+        renderFeed();
+        showToast('Reaction failed: ' + err.message);
+      } finally {
+        reactingPostIds.delete(postId);
+      }
+    }
+
     function getProfileName(profile, fallback = 'Friend') {
       return (profile?.displayName || profile?.name || fallback).trim() || fallback;
     }
@@ -713,6 +966,105 @@
 
     function getPostHabitTitle(post) {
       return post?.habitTitle || post?.habit || 'Habit';
+    }
+
+    function loadPersistedNudgeCooldowns() {
+      nudgeCooldowns.clear();
+      try {
+        const raw = JSON.parse(localStorage.getItem(NUDGE_COOLDOWN_KEY) || '{}');
+        const now = Date.now();
+        for (const [uid, ts] of Object.entries(raw || {})) {
+          if (typeof ts === 'number' && now - ts < 3600000) {
+            nudgeCooldowns.set(uid, ts);
+          }
+        }
+      } catch {}
+    }
+
+    function savePersistedNudgeCooldowns() {
+      try {
+        const now = Date.now();
+        const obj = {};
+        for (const [uid, ts] of nudgeCooldowns.entries()) {
+          if (now - ts < 3600000) obj[uid] = ts;
+        }
+        localStorage.setItem(NUDGE_COOLDOWN_KEY, JSON.stringify(obj));
+      } catch {}
+    }
+
+    function clearPersistedNudgeCooldowns() {
+      nudgeCooldowns.clear();
+      try { localStorage.removeItem(NUDGE_COOLDOWN_KEY); } catch {}
+    }
+
+    function getDuoStatus(habit, todayKey = toDateKey()) {
+      if (!habit?.duoPartnerUid || habit.isPrivate) return null;
+      const partnerProf = allProfiles.get(habit.duoPartnerUid);
+      const partnerName = getProfileName(partnerProf, '');
+      if (!partnerName) return null;
+
+      const myUid = currentUser?.uid || '';
+      const targetTitle = String(habit.title || '').trim().toLowerCase();
+      const partnerHabits = Array.isArray(partnerProf?.habits) ? partnerProf.habits : [];
+      const partnerHabit = partnerHabits.find((ph) =>
+        ph.duoPartnerUid === myUid && String(ph.title || '').trim().toLowerCase() === targetTitle
+      ) || partnerHabits.find((ph) =>
+        String(ph.title || '').trim().toLowerCase() === targetTitle
+      );
+
+      const myDone = habit.lastCompleted === todayKey || (Array.isArray(habit.completedDates) && habit.completedDates.includes(todayKey));
+      const partnerDone = Boolean(partnerHabit && (
+        partnerHabit.lastCompleted === todayKey ||
+        (Array.isArray(partnerHabit.completedDates) && partnerHabit.completedDates.includes(todayKey))
+      ));
+
+      let sharedStreak = 0;
+      if (partnerHabit) {
+        const myDates = new Set(Array.isArray(habit.completedDates) ? habit.completedDates : []);
+        if (habit.lastCompleted) myDates.add(habit.lastCompleted);
+        const pDates = new Set(Array.isArray(partnerHabit.completedDates) ? partnerHabit.completedDates : []);
+        if (partnerHabit.lastCompleted) pDates.add(partnerHabit.lastCompleted);
+
+        // Count consecutive scheduled days completed by BOTH partners
+        const cursor = new Date();
+        let counted = 0;
+        const maxDays = 180;
+        let started = false;
+        for (let i = 0; i < maxDays; i++) {
+          const dk = toDateKey(cursor);
+          const sched = isHabitScheduledOn(habit, cursor);
+          const bothDone = myDates.has(dk) && pDates.has(dk);
+          if (i === 0) {
+            if (bothDone) {
+              counted += 1;
+              started = true;
+            }
+          } else if (sched) {
+            if (bothDone) {
+              counted += 1;
+              started = true;
+            } else {
+              break;
+            }
+          }
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        sharedStreak = counted;
+        // Fallback for older habits before completedDates existed
+        if (sharedStreak === 0 && myDone && partnerDone) {
+          sharedStreak = Math.max(1, Math.min(getEffectiveHabitStreak(habit), getEffectiveHabitStreak(partnerHabit)));
+        }
+      }
+
+      return {
+        partnerUid: habit.duoPartnerUid,
+        partnerName,
+        partnerLinked: Boolean(partnerHabit),
+        myDone,
+        partnerDone,
+        doneCount: (myDone ? 1 : 0) + (partnerDone ? 1 : 0),
+        sharedStreak
+      };
     }
 
     function getResolvedFriendUids() {
@@ -1148,13 +1500,37 @@
 
     function updatePushButtonUI() {
       const btn = document.getElementById('btn-enable-push');
+      const helpBox = document.getElementById('push-blocked-help');
       if (!currentUser) {
         btn.classList.add('hidden');
+        helpBox.classList.add('hidden');
         return;
       }
       btn.classList.remove('hidden');
-      const granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
-      btn.textContent = granted ? '🔔 Reminders Enabled' : '🔔 Enable Reminders';
+      const perm = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+      helpBox.classList.toggle('hidden', perm !== 'denied');
+      if (perm === 'granted') btn.textContent = '🔔 Reminders Enabled';
+      else if (perm === 'denied') btn.textContent = '🔕 Reminders Blocked';
+      else btn.textContent = '🔔 Enable Reminders';
+    }
+
+    async function unregisterDevicePushToken(uid) {
+      if (!uid) return;
+      let token = localFcmToken;
+      if (!token) {
+        try { token = localStorage.getItem(DEVICE_FCM_TOKEN_KEY) || ''; } catch {}
+      }
+      if (!token) return;
+      localFcmToken = '';
+      try { localStorage.removeItem(DEVICE_FCM_TOKEN_KEY); } catch {}
+      await Promise.allSettled([
+        setDoc(doc(db, 'profiles', uid, 'private_data', 'account'), {
+          fcmTokens: arrayRemove(token)
+        }, { merge: true }),
+        setDoc(doc(db, 'profiles', uid), {
+          fcmTokens: arrayRemove(token)
+        }, { merge: true })
+      ]);
     }
 
     async function registerAndSaveFcmToken(silent = false) {
@@ -1196,6 +1572,8 @@
           if (!silent) showToast('Could not obtain push token.');
           return;
         }
+        localFcmToken = token;
+        try { localStorage.setItem(DEVICE_FCM_TOKEN_KEY, token); } catch {}
         await setDoc(doc(db, 'profiles', currentUser.uid, 'private_data', 'account'), {
           fcmToken: token,
           fcmTokens: arrayUnion(token),
@@ -1233,10 +1611,20 @@
       const found = findMyHabit(habitId, isPrivate);
       if (!found) return;
       const { habit } = found;
-      const todayKey = toDateKey();
+      const now = new Date();
+      const todayKey = toDateKey(now);
+      const scheduledToday = isHabitScheduledOn(habit, now);
+      const alreadyBonusToday = !scheduledToday && Array.isArray(habit.completedDates) && habit.completedDates.includes(todayKey) && habit.lastCompleted !== todayKey;
 
       if (habit.lastCompleted === todayKey) {
         undoTodayCompletion(habit, todayKey);
+      } else if (alreadyBonusToday) {
+        habit.completedDates = (habit.completedDates || []).filter((d) => d !== todayKey);
+        showToast('Removed off-schedule bonus check-in.');
+      } else if (!scheduledToday) {
+        habit.completedDates = [...new Set([...(habit.completedDates || []), todayKey])].sort();
+        habit.missedDates = (habit.missedDates || []).filter((d) => d !== todayKey);
+        showToast('Logged as bonus off-schedule day (calendar updated, streak unchanged).');
       } else {
         habit.previousCompleted = habit.lastCompleted || null;
         habit.previousStreak = habit.streak || 0;
@@ -1548,10 +1936,12 @@
       const prevScrollTop = container.scrollTop;
       const hint = document.getElementById('today-scroll-hint');
       const hideBtn = document.getElementById('btn-toggle-hide-done');
+      const dueBtn = document.getElementById('btn-toggle-due-today');
       const select = document.getElementById('checkin-habit-select');
       const prevSelectId = select.value;
-      const todayKey = toDateKey();
       const now = new Date();
+      const todayKey = toDateKey(now);
+      lastRenderedDateKey = todayKey;
       const habits = getAllMyHabits();
 
       document.getElementById('today-date-label').textContent = now.toLocaleDateString(undefined, {
@@ -1560,40 +1950,59 @@
       document.getElementById('xp-pill').textContent = `${currentProfile.xp || 0} XP`;
       document.getElementById('freeze-pill').textContent = `❄️ ${currentProfile.freezeTokens || 0}`;
 
+      const isDoneToday = (h) => h.lastCompleted === todayKey || (Array.isArray(h.completedDates) && h.completedDates.includes(todayKey));
+      const isHandledToday = (h) => isDoneToday(h) || (h.missedDates || []).includes(todayKey);
+
       const sorted = [...habits].sort((a, b) => {
-        const aDone = a.lastCompleted === todayKey || (a.missedDates || []).includes(todayKey) ? 1 : 0;
-        const bDone = b.lastCompleted === todayKey || (b.missedDates || []).includes(todayKey) ? 1 : 0;
-        return aDone - bDone;
+        const aSched = isHabitScheduledOn(a, now) ? 0 : 1;
+        const bSched = isHabitScheduledOn(b, now) ? 0 : 1;
+        const aDone = isHandledToday(a) ? 1 : 0;
+        const bDone = isHandledToday(b) ? 1 : 0;
+        return (aDone - bDone) || (aSched - bSched);
       });
 
-      const finishedCount = sorted.filter((h) => h.lastCompleted === todayKey || (h.missedDates || []).includes(todayKey)).length;
+      const finishedCount = sorted.filter(isHandledToday).length;
       hideBtn.textContent = hideDoneHabits ? `Show Done (${finishedCount})` : 'Hide Done';
       hideBtn.classList.toggle('bg-indigo-50', hideDoneHabits);
       hideBtn.classList.toggle('text-indigo-700', hideDoneHabits);
 
-      const visible = hideDoneHabits
-        ? sorted.filter((h) => h.lastCompleted !== todayKey && !(h.missedDates || []).includes(todayKey))
-        : sorted;
+      dueBtn.textContent = dueTodayOnly ? 'Showing Due' : 'Due Today';
+      dueBtn.classList.toggle('bg-indigo-50', dueTodayOnly);
+      dueBtn.classList.toggle('text-indigo-700', dueTodayOnly);
+
+      let visible = sorted;
+      if (dueTodayOnly) visible = visible.filter((h) => isHabitScheduledOn(h, now));
+      if (hideDoneHabits) visible = visible.filter((h) => !isHandledToday(h));
 
       if (!habits.length) {
         container.innerHTML = '<p class="text-xs text-slate-400">No habits yet. Tap Habits below to add one.</p>';
         hint.classList.add('hidden');
       } else if (!visible.length) {
-        container.innerHTML = '<p class="text-xs text-emerald-700 bg-emerald-50 rounded-xl p-3 text-center font-semibold">All habits handled for today! Tap "Show Done" to review.</p>';
+        container.innerHTML = '<p class="text-xs text-emerald-700 bg-emerald-50 rounded-xl p-3 text-center font-semibold">Nothing left in this filter! Toggle Due Today or Show Done to review.</p>';
         hint.classList.add('hidden');
       } else {
         container.innerHTML = visible.map((h) => {
-          const done = h.lastCompleted === todayKey;
+          const schedToday = isHabitScheduledOn(h, now);
+          const done = isDoneToday(h);
           const missed = !done && (h.missedDates || []).includes(todayKey);
           const streak = getEffectiveHabitStreak(h);
           const mult = getMultiplierTier(streak).label;
           const mCounts = getMonthCounts(h, now.getFullYear(), now.getMonth());
-          const partnerName = h.duoPartnerUid && !h.isPrivate
-            ? getProfileName(allProfiles.get(h.duoPartnerUid), '')
-            : '';
+          const duo = getDuoStatus(h, todayKey);
           const rowTone = done
             ? 'bg-emerald-50 border-emerald-200'
-            : (missed ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200/70');
+            : (missed ? 'bg-rose-50 border-rose-200' : (schedToday ? 'bg-slate-50 border-slate-200/70' : 'bg-slate-50/50 border-dashed border-slate-200'));
+
+          let duoBadge = '';
+          if (duo) {
+            if (duo.doneCount === 2) {
+              duoBadge = `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">👥 2/2 • 🔥${duo.sharedStreak}d</span>`;
+            } else if (duo.myDone && !duo.partnerDone) {
+              duoBadge = `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">👥 1/2 waiting on ${escapeHtml(duo.partnerName)}</span>`;
+            } else {
+              duoBadge = `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">👥 ${escapeHtml(duo.partnerName)} (${duo.doneCount}/2 • 🔥${duo.sharedStreak}d)</span>`;
+            }
+          }
 
           return `
             <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border ${rowTone}">
@@ -1601,13 +2010,15 @@
                 <div class="font-semibold text-sm truncate">
                   ${escapeHtml(h.title)}
                   ${h.isPrivate ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">🔒</span>' : ''}
-                  ${partnerName ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">👥 ${escapeHtml(partnerName)}</span>` : ''}
+                  ${!schedToday ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">Off today</span>' : ''}
+                  ${duoBadge}
                 </div>
                 <div class="text-[11px] text-slate-500 truncate">
                   🔥 ${streak}d (${mult}) • 📅 <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>${h.goal ? ' • ' + escapeHtml(h.goal) : ''}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
+                ${duo && duo.myDone && !duo.partnerDone && currentUser ? `<button type="button" data-nudge-uid="${escapeHtml(duo.partnerUid)}" title="Nudge Duo partner" class="px-2 py-1.5 rounded-lg text-xs border border-indigo-200 bg-indigo-50 cursor-pointer touch-manipulation">👋</button>` : ''}
                 <button type="button" data-cal-open="${escapeHtml(h.id)}" title="Monthly Calendar & Retro Check-in"
                   class="px-2 py-1.5 rounded-lg text-xs border border-slate-200 bg-white cursor-pointer touch-manipulation">📅</button>
                 <button type="button" data-timer-id="${escapeHtml(h.id)}" data-timer-priv="${h.isPrivate ? '1' : '0'}" title="Focus Timer"
@@ -1616,7 +2027,7 @@
                   class="px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer touch-manipulation ${missed ? 'bg-rose-600 text-white' : 'bg-white border border-rose-200 text-rose-600'}">✕</button>
                 <button type="button" data-toggle-id="${escapeHtml(h.id)}" data-toggle-priv="${h.isPrivate ? '1' : '0'}"
                   class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer touch-manipulation ${done ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200'}">
-                  ${done ? '✓' : 'Check'}
+                  ${done ? '✓' : (schedToday ? 'Check' : 'Bonus')}
                 </button>
               </div>
             </div>
@@ -1643,12 +2054,12 @@
 
     function renderFriendsStrip() {
       const strip = document.getElementById('friends-today-strip');
-      const headerBtn = document.getElementById('btn-header-friends');
+      const navLabel = document.getElementById('nav-friends-label');
       const friendUids = getResolvedFriendUids();
       const invitesCount = getMyDuoInvites().length;
-      headerBtn.textContent = invitesCount
-        ? `👥 Friends (${friendUids.length}) • ${invitesCount}`
-        : `👥 Friends (${friendUids.length})`;
+      if (navLabel) {
+        navLabel.textContent = invitesCount ? `Friends (${invitesCount})` : 'Friends';
+      }
 
       if (!currentUser) {
         strip.innerHTML = `
@@ -1878,8 +2289,12 @@
 
     function renderFriendsModal() {
       const invites = getMyDuoInvites();
+      const friends = getResolvedFriendUids();
       const openBtn = document.getElementById('btn-open-friends');
       openBtn.textContent = invites.length ? `+ Friends (${invites.length})` : '+ Friends';
+
+      const countBadge = document.getElementById('friends-count-badge');
+      if (countBadge) countBadge.textContent = `${friends.length} Friend${friends.length === 1 ? '' : 's'}`;
 
       document.getElementById('my-friend-code-display').textContent = codeRevealed
         ? (getMyFriendCode() || 'SIGN IN FIRST')
@@ -1899,23 +2314,31 @@
       `).join('');
 
       const listEl = document.getElementById('friends-list');
-      const friends = getResolvedFriendUids();
+      const todayKey = toDateKey();
       if (!friends.length) {
         listEl.innerHTML = '<p class="text-xs text-slate-400">No friends added yet. Enter a friend code above to connect.</p>';
       } else {
         listEl.innerHTML = friends.map((uid) => {
           const prof = allProfiles.get(uid);
           const name = getProfileName(prof);
-          const best = Math.max(0, ...((prof?.habits || []).map(getEffectiveHabitStreak)));
+          const pubHabits = Array.isArray(prof?.habits) ? prof.habits : [];
+          const best = Math.max(0, ...pubHabits.map(getEffectiveHabitStreak));
+          const activeToday = pubHabits.some((h) => h.lastCompleted === todayKey) ||
+            feedPosts.some((p) => getPostUid(p) === uid && toDateKey(new Date(getPostTimeMs(p))) === todayKey);
+          const nudged = Date.now() - (nudgeCooldowns.get(uid) || 0) < 3600000;
           return `
-            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 text-xs">
+            <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${activeToday ? 'bg-emerald-50/50 border-emerald-200' : 'border-slate-200'} text-xs">
               <div class="min-w-0">
-                <div class="font-semibold truncate">${escapeHtml(name)}</div>
-                <div class="text-slate-500">🔥 Best streak: ${best}d • ${prof?.xp || 0} XP</div>
+                <div class="font-bold text-sm text-slate-800 truncate">${escapeHtml(name)}</div>
+                <div class="text-slate-500">
+                  ${activeToday ? '<span class="text-emerald-700 font-semibold">✓ Active today</span>' : '⏳ Waiting'} • 🔥 ${best}d • ${prof?.xp || 0} XP
+                </div>
+                <div class="text-[11px] text-slate-400">${pubHabits.length} public habit${pubHabits.length === 1 ? '' : 's'}</div>
               </div>
               <div class="flex gap-1.5 shrink-0">
-                <button type="button" data-view-friend="${escapeHtml(uid)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer">Profile</button>
-                <button type="button" data-remove-friend="${escapeHtml(uid)}" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 font-semibold cursor-pointer">
+                <button type="button" data-nudge-uid="${escapeHtml(uid)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold cursor-pointer">${nudged ? '✓' : '👋'}</button>
+                <button type="button" data-view-friend="${escapeHtml(uid)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer">Profile</button>
+                <button type="button" data-remove-friend="${escapeHtml(uid)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 font-semibold cursor-pointer">
                   ${pendingRemoveFriendUid === uid ? 'Confirm?' : 'Remove'}
                 </button>
               </div>
@@ -2041,11 +2464,12 @@
           ? Math.max(0, ...getAllMyHabits().map(getEffectiveHabitStreak))
           : Math.max(0, ...((authorProf?.habits || []).map(getEffectiveHabitStreak)));
         const badge = getHighestBadge(authorBest);
-        const reacted = Array.isArray(p.reactedBy) && p.reactedBy.includes(myUid);
+        const { counts: reactionCounts, myEmoji } = getPostReactionState(p, myUid);
+        const reactionEntries = Object.entries(reactionCounts).filter(([, c]) => c > 0);
+        const pickerOpen = openReactionPickerPostId === p.id;
         const isMine = pUid === myUid;
         const draft = commentDrafts.get(p.id) || '';
         const nudgedRecently = Date.now() - (nudgeCooldowns.get(pUid) || 0) < 3600000;
-        const reactionLocked = isMine || reacted || reactingPostIds.has(p.id) || !currentUser;
 
         return `
           <article class="border border-slate-200 rounded-xl p-3 space-y-2">
@@ -2064,17 +2488,33 @@
               </div>
             </div>
             ${p.note ? `<p class="text-sm text-slate-700 break-words">${escapeHtml(p.note)}</p>` : ''}
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" data-react-id="${escapeHtml(p.id)}" ${reactionLocked ? 'disabled' : ''}
-                class="text-xs px-2.5 py-1 rounded-lg cursor-pointer ${reacted ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100'} disabled:opacity-60 disabled:cursor-default">
-                🔥 ${p.reactions?.fire || 0}
-              </button>
-              ${!isMine && currentUser ? QUICK_REPLIES.map((chip) => `
-                <button type="button" data-quick-reply="${escapeHtml(chip)}" data-post-id="${escapeHtml(p.id)}"
-                  class="text-[11px] px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-600 cursor-pointer">
-                  ${escapeHtml(chip)}
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${reactionEntries.map(([em, cnt]) => `
+                  <button type="button" data-react-post="${escapeHtml(p.id)}" data-react-emoji="${escapeHtml(em)}"
+                    class="text-xs px-2.5 py-1 rounded-full font-semibold cursor-pointer border ${myEmoji === em ? 'bg-indigo-100 border-indigo-300 text-indigo-800' : 'bg-slate-100 border-transparent text-slate-700 hover:bg-slate-200'}">
+                    ${escapeHtml(em)} ${cnt}
+                  </button>
+                `).join('')}
+                <button type="button" data-toggle-picker="${escapeHtml(p.id)}"
+                  class="text-xs px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 font-semibold cursor-pointer">
+                  ${reactionEntries.length ? '+ 😊' : '😊 React'}
                 </button>
-              `).join('') : ''}
+              </div>
+              ${pickerOpen ? `
+                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5">
+                  ${REACTION_EMOJIS.map((em) => `
+                    <button type="button" data-react-post="${escapeHtml(p.id)}" data-react-emoji="${escapeHtml(em)}"
+                      class="text-base px-2 py-1 rounded-lg cursor-pointer ${myEmoji === em ? 'bg-indigo-100 ring-1 ring-indigo-400' : 'bg-white hover:bg-indigo-50 border border-slate-200'}">
+                      ${em}
+                    </button>
+                  `).join('')}
+                  <form data-custom-emoji-form="${escapeHtml(p.id)}" class="flex items-center gap-1 ml-auto">
+                    <input data-custom-emoji-input="${escapeHtml(p.id)}" maxlength="8" placeholder="Any emoji" class="w-20 border border-slate-200 rounded-lg px-2 py-1 text-xs bg-white" />
+                    <button type="submit" class="px-2 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Add</button>
+                  </form>
+                </div>
+              ` : ''}
             </div>
             <div class="space-y-1">
               ${(p.comments || []).map((c, cIdx) => {
@@ -2126,8 +2566,13 @@
       document.getElementById('local-banner').classList.toggle('hidden', signedIn);
       document.getElementById('btn-header-auth').classList.toggle('hidden', signedIn);
       document.getElementById('btn-signout').classList.toggle('hidden', !signedIn);
+      document.getElementById('account-security-section').classList.toggle('hidden', !signedIn);
       document.getElementById('btn-profile-auth').classList.toggle('hidden', signedIn);
+      const displayName = getProfileName(currentProfile, 'Profile');
+      document.getElementById('btn-header-profile').textContent = signedIn ? `👤 ${displayName}` : '👤 Profile';
       document.getElementById('profile-status-badge').textContent = signedIn ? 'Cloud Synced' : 'Local Mode';
+      document.getElementById('profile-stats-summary').textContent = `${currentProfile.xp || 0} XP • ❄️ ${currentProfile.freezeTokens || 0} Freeze`;
+      document.getElementById('profile-email-display').textContent = currentUser?.email || 'Local device only';
       const profileNameInput = document.getElementById('profile-name');
       if (document.activeElement !== profileNameInput) {
         profileNameInput.value = getProfileName(currentProfile);
@@ -2201,7 +2646,7 @@
         return;
       }
 
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.6//EN'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.8//EN'];
       const base = new Date();
       for (const h of habits) {
         const slots = getHabitReminderTimes(h);
@@ -2218,12 +2663,86 @@
             `DTSTART:${formatICSLocal(start)}`,
             `DTEND:${formatICSLocal(end)}`,
             buildRRule(h),
+            'BEGIN:VALARM',
+            'ACTION:DISPLAY',
+            `DESCRIPTION:Time for ${sanitizeICS(h.title)}`,
+            'TRIGGER:-PT0M',
+            'END:VALARM',
             'END:VEVENT'
           );
         }
       }
       lines.push('END:VCALENDAR');
       await shareOrDownloadFile(lines.join('\r\n'), 'sidebyside-habits.ics', 'text/calendar;charset=utf-8', 'SidebySide Habits');
+    }
+
+    async function exportFullBackupJson() {
+      const bundle = {
+        format: 'sidebyside-backup-v1',
+        appVersion: APP_VERSION,
+        exportedAt: new Date().toISOString(),
+        displayName: getProfileName(currentProfile),
+        xp: currentProfile.xp || 0,
+        freezeTokens: currentProfile.freezeTokens || 0,
+        publicHabits: currentProfile.habits || [],
+        privateHabits: privateHabits || [],
+        journalEntries: journalEntries || []
+      };
+      await shareOrDownloadFile(
+        JSON.stringify(bundle, null, 2),
+        `sidebyside-backup-${toDateKey()}.json`,
+        'application/json;charset=utf-8',
+        'SidebySide Data Backup'
+      );
+      showToast('Backup exported!');
+    }
+
+    async function importFullBackupJson(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || data.format !== 'sidebyside-backup-v1') {
+          return showToast('Invalid SidebySide backup file.');
+        }
+        const pubNorm = normalizeHabitList(data.publicHabits, false).items;
+        const privNorm = normalizeHabitList(data.privateHabits, true).items;
+        const importedJournal = Array.isArray(data.journalEntries) ? data.journalEntries : [];
+
+        // Merge without deleting existing entries unless IDs match
+        const mergeById = (existing, incoming) => {
+          const map = new Map();
+          for (const item of existing) map.set(String(item.id), item);
+          for (const item of incoming) map.set(String(item.id), item);
+          return Array.from(map.values());
+        };
+
+        currentProfile.habits = mergeById(currentProfile.habits || [], pubNorm);
+        privateHabits = mergeById(privateHabits || [], privNorm);
+        journalEntries = mergeById(journalEntries || [], importedJournal);
+        if (data.displayName && (!currentProfile.displayName || currentProfile.displayName === 'Local User')) {
+          currentProfile.displayName = String(data.displayName).slice(0, 40);
+          currentProfile.name = currentProfile.displayName;
+        }
+        if (typeof data.xp === 'number' && data.xp > (currentProfile.xp || 0)) {
+          currentProfile.xp = Math.min(data.xp, (currentProfile.xp || 0) + 1000);
+        }
+
+        renderAll();
+        await persistPublicProfile({
+          displayName: getProfileName(currentProfile),
+          name: getProfileName(currentProfile),
+          habits: currentProfile.habits,
+          xp: currentProfile.xp || 0
+        });
+        await persistPrivateHabits();
+        for (const entry of importedJournal) {
+          if (entry && entry.id && entry.body) await persistJournalEntry(entry);
+        }
+        showToast('Backup restored successfully!');
+      } catch (err) {
+        showToast('Restore failed: ' + err.message);
+      }
     }
 
     async function exportJournalMarkdown() {
@@ -2287,7 +2806,7 @@
 
     // Navigation & Form Helpers
     function showView(viewId) {
-      ['view-feed', 'view-habits', 'view-journal', 'view-profile'].forEach((id) => {
+      ['view-feed', 'view-habits', 'view-journal', 'view-friends'].forEach((id) => {
         document.getElementById(id).classList.toggle('hidden', id !== viewId);
       });
       document.querySelectorAll('#bottom-nav [data-nav]').forEach((btn) => {
@@ -2298,6 +2817,13 @@
       });
       if (viewId !== 'view-habits') resetHabitForm(true);
       else if (getAllMyHabits().length === 0) setHabitFormOpen(true);
+      if (viewId !== 'view-friends') {
+        codeRevealed = false;
+        pendingRemoveFriendUid = null;
+      } else {
+        renderFriendsModal();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function setFeedTab(tabName) {
@@ -2314,8 +2840,11 @@
 
     function openFriendsModal() {
       pendingRemoveFriendUid = null;
-      renderFriendsModal();
-      document.getElementById('modal-friends').classList.remove('hidden');
+      showView('view-friends');
+    }
+
+    function openProfileModal() {
+      document.getElementById('modal-profile').classList.remove('hidden');
     }
 
     function setHabitFormOpen(open) {
@@ -2403,7 +2932,9 @@
         return showToast('You already nudged this friend within the last hour.');
       }
       nudgeCooldowns.set(toUid, Date.now());
+      savePersistedNudgeCooldowns();
       renderFriendsStrip();
+      renderFriendsModal();
       renderFeed();
       try {
         await addDoc(collection(db, 'notifications'), {
@@ -2412,12 +2943,15 @@
           fromName: getProfileName(currentProfile),
           toUid,
           title: '👋 Friendly Nudge',
-          body: `${getProfileName(currentProfile)} nudged you to check in today!`
+          body: `${getProfileName(currentProfile)} nudged you to check in today!`,
+          createdAtMs: Date.now()
         });
         showToast('Nudge sent!');
       } catch (err) {
         nudgeCooldowns.delete(toUid);
+        savePersistedNudgeCooldowns();
         renderFriendsStrip();
+        renderFriendsModal();
         renderFeed();
         showToast('Nudge failed: ' + err.message);
       }
@@ -2446,11 +2980,19 @@
       }
 
       if (!requireVerifiedForSocial()) return;
+      const prevComments = Array.isArray(post.comments) ? [...post.comments] : [];
+      post.comments = [...prevComments, commentObj];
+      if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+      if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+      commentDrafts.delete(postId);
+      renderFeed();
+      renderScoreboardAndBadges();
+
       try {
         await updateDoc(doc(db, 'checkins', postId), {
           comments: arrayUnion(commentObj)
         });
-        commentDrafts.delete(postId);
+        saveUserSnapshotCache();
         const postAuthor = getPostUid(post);
         if (postAuthor && postAuthor !== currentUser.uid) {
           await sendNotificationDoc({
@@ -2461,6 +3003,11 @@
           });
         }
       } catch (err) {
+        post.comments = prevComments;
+        if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+        if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+        commentDrafts.set(postId, clean);
+        renderFeed();
         showToast('Comment failed: ' + err.message);
       }
     }
@@ -2521,14 +3068,17 @@
       if (btn) showView(btn.dataset.nav);
     });
 
-    document.getElementById('btn-header-friends').onclick = openFriendsModal;
+    document.getElementById('btn-header-profile').onclick = openProfileModal;
+    document.getElementById('btn-close-profile').onclick = () => document.getElementById('modal-profile').classList.add('hidden');
     document.getElementById('btn-strip-friends').onclick = openFriendsModal;
     document.getElementById('btn-open-friends').onclick = openFriendsModal;
-    document.getElementById('btn-profile-friends').onclick = openFriendsModal;
 
     document.getElementById('btn-header-auth').onclick = () => openAuthModal('signin');
     document.getElementById('btn-open-auth').onclick = () => openAuthModal('signin');
-    document.getElementById('btn-profile-auth').onclick = () => openAuthModal('signin');
+    document.getElementById('btn-profile-auth').onclick = () => {
+      document.getElementById('modal-profile').classList.add('hidden');
+      openAuthModal('signin');
+    };
 
     document.getElementById('friends-today-strip').addEventListener('click', (e) => {
       if (e.target.closest('[data-strip-signin]')) return openAuthModal('signin');
@@ -2539,12 +3089,19 @@
       if (nudgeBtn) return sendNudgeTo(nudgeBtn.dataset.nudgeUid);
     });
 
+    document.getElementById('btn-toggle-due-today').addEventListener('click', () => {
+      dueTodayOnly = !dueTodayOnly;
+      renderTodayHabits();
+    });
+
     document.getElementById('btn-toggle-hide-done').addEventListener('click', () => {
       hideDoneHabits = !hideDoneHabits;
       renderTodayHabits();
     });
 
     document.getElementById('today-habits-list').addEventListener('click', (e) => {
+      const nudgeBtn = e.target.closest('[data-nudge-uid]');
+      if (nudgeBtn) return sendNudgeTo(nudgeBtn.dataset.nudgeUid);
       const calBtn = e.target.closest('[data-cal-open]');
       if (calBtn) return openHabitCalendarModal(calBtn.dataset.calOpen);
       const timerBtn = e.target.closest('[data-timer-id]');
@@ -2619,6 +3176,10 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#time-dropdown-menu') && !e.target.closest('#btn-time-dropdown') && !e.target.closest('#habit-time')) {
         document.getElementById('time-dropdown-menu').classList.add('hidden');
+      }
+      if (openReactionPickerPostId && !e.target.closest('[data-toggle-picker]') && !e.target.closest('[data-react-post]') && !e.target.closest('[data-custom-emoji-form]')) {
+        openReactionPickerPostId = null;
+        renderFeed();
       }
     });
 
@@ -2896,8 +3457,9 @@
         habitTitle: targetHabit.title,
         note,
         mood: selectedMood,
-        reactions: { fire: 0 },
+        reactions: {},
         reactedBy: [],
+        userReactions: {},
         comments: [],
         createdAtMs: nowMs,
         createdAt: currentUser ? Timestamp.fromMillis(nowMs) : nowMs
@@ -2916,7 +3478,15 @@
         }
       }
       document.getElementById('checkin-note').value = '';
-      showToast('Check-in posted!');
+      const autoCheck = document.getElementById('checkin-auto-complete')?.checked;
+      const todayKey = toDateKey();
+      const alreadyDone = targetHabit.lastCompleted === todayKey || (Array.isArray(targetHabit.completedDates) && targetHabit.completedDates.includes(todayKey));
+      if (autoCheck && !alreadyDone) {
+        await toggleHabit(targetHabit.id, false);
+        showToast('Check-in posted & habit checked off!');
+      } else {
+        showToast('Check-in posted!');
+      }
     });
 
     document.getElementById('feed-tabs').addEventListener('click', (e) => {
@@ -2945,6 +3515,17 @@
     });
 
     document.getElementById('feed-list').addEventListener('submit', async (e) => {
+      const emojiForm = e.target.closest('[data-custom-emoji-form]');
+      if (emojiForm) {
+        e.preventDefault();
+        const postId = emojiForm.dataset.customEmojiForm;
+        const input = emojiForm.querySelector('[data-custom-emoji-input]');
+        const val = input ? input.value.trim() : '';
+        if (!val) return showToast('Enter an emoji first.');
+        await reactToPost(postId, val);
+        return;
+      }
+
       const form = e.target.closest('[data-comment-form]');
       if (!form) return;
       e.preventDefault();
@@ -2959,8 +3540,7 @@
       const viewBtn = e.target.closest('[data-view-friend]');
       if (viewBtn) return openFriendProfileModal(viewBtn.dataset.viewFriend);
 
-      const quickBtn = e.target.closest('[data-quick-reply]');
-      if (quickBtn) return postComment(quickBtn.dataset.postId, quickBtn.dataset.quickReply);
+
 
       const delPostBtn = e.target.closest('[data-del-post]');
       if (delPostBtn) {
@@ -3002,44 +3582,38 @@
           localStorage.setItem(LOCAL_FEED_KEY, JSON.stringify(feedPosts));
           renderFeed();
         } else if (requireVerifiedForSocial()) {
+          const prevComments = Array.isArray(post.comments) ? [...post.comments] : [];
+          post.comments = prevComments.filter((_, idx) => idx !== cIdx);
+          if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+          if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+          renderFeed();
           try {
             await updateDoc(doc(db, 'checkins', postId), {
               comments: arrayRemove(targetComment)
             });
+            saveUserSnapshotCache();
           } catch (err) {
+            post.comments = prevComments;
+            if (liveMsPosts.has(postId)) liveMsPosts.set(postId, post);
+            if (legacyBackfillPosts.has(postId)) legacyBackfillPosts.set(postId, post);
+            renderFeed();
             showToast('Could not delete comment: ' + err.message);
           }
         }
         return;
       }
 
-      const reactBtn = e.target.closest('[data-react-id]');
-      if (reactBtn) {
-        const postId = reactBtn.dataset.reactId;
-        if (reactingPostIds.has(postId) || !requireVerifiedForSocial()) return;
-        const post = feedPosts.find((p) => p.id === postId);
-        const postAuthor = getPostUid(post);
-        if (!post || postAuthor === currentUser.uid) return;
-        if (Array.isArray(post.reactedBy) && post.reactedBy.includes(currentUser.uid)) return;
+      const pickerBtn = e.target.closest('[data-toggle-picker]');
+      if (pickerBtn) {
+        const postId = pickerBtn.dataset.togglePicker;
+        openReactionPickerPostId = openReactionPickerPostId === postId ? null : postId;
+        renderFeed();
+        return;
+      }
 
-        reactingPostIds.add(postId);
-        reactBtn.disabled = true;
-        try {
-          await updateDoc(doc(db, 'checkins', postId), {
-            'reactions.fire': increment(1),
-            reactedBy: arrayUnion(currentUser.uid)
-          });
-          await sendNotificationDoc({
-            type: 'reaction',
-            toUid: postAuthor,
-            title: '🔥 Check-in Reaction',
-            body: `${getProfileName(currentProfile)} cheered your "${getPostHabitTitle(post)}" check-in!`
-          });
-        } catch (err) {
-          showToast('Reaction failed: ' + err.message);
-        } finally {
-          reactingPostIds.delete(postId);
-        }
+      const reactBtn = e.target.closest('[data-react-post]');
+      if (reactBtn) {
+        await reactToPost(reactBtn.dataset.reactPost, reactBtn.dataset.reactEmoji);
         return;
       }
 
@@ -3059,13 +3633,18 @@
       const prof = allProfiles.get(viewingFriendUid);
       const src = (prof?.habits || [])[Number(btn.dataset.copyFriendHabit)];
       if (!src) return;
+      const copiedTimes = getHabitReminderTimes(src);
       const copied = {
         id: generateId(),
         title: src.title,
         goal: src.goal || '',
         frequency: src.frequency || 'Daily',
         weeklyDays: Array.isArray(src.weeklyDays) ? [...src.weeklyDays] : [],
-        reminderTime: src.reminderTime || '',
+        monthlyDay: src.monthlyDay || null,
+        yearlyMonth: src.yearlyMonth || null,
+        yearlyDay: src.yearlyDay || null,
+        reminderTime: copiedTimes[0] || '',
+        reminderTimes: copiedTimes,
         duoPartnerUid: '',
         isPrivate: false,
         streak: 0,
@@ -3144,13 +3723,7 @@
       }
     });
 
-    // Friends Modal Events
-    document.getElementById('btn-close-friends').onclick = () => {
-      codeRevealed = false;
-      pendingRemoveFriendUid = null;
-      document.getElementById('modal-friends').classList.add('hidden');
-      renderFriendsModal();
-    };
+    // Friends Page Events
     document.getElementById('btn-reveal-code').onclick = () => {
       codeRevealed = !codeRevealed;
       renderFriendsModal();
@@ -3191,6 +3764,7 @@
           friends: arrayUnion(targetUid)
         }, { merge: true });
         currentProfile.friends = [...new Set([...(currentProfile.friends || []), targetUid])];
+        hydrateMissingFriendProfiles([targetUid], authSessionSeq);
         await sendNotificationDoc({
           type: 'friend_added',
           toUid: targetUid,
@@ -3207,9 +3781,11 @@
     });
 
     document.getElementById('friends-list').addEventListener('click', async (e) => {
+      const nudgeBtn = e.target.closest('[data-nudge-uid]');
+      if (nudgeBtn) return sendNudgeTo(nudgeBtn.dataset.nudgeUid);
+
       const viewBtn = e.target.closest('[data-view-friend]');
       if (viewBtn) {
-        document.getElementById('modal-friends').classList.add('hidden');
         return openFriendProfileModal(viewBtn.dataset.viewFriend);
       }
 
@@ -3322,7 +3898,10 @@
     };
 
     // Feedback Modal Events
-    const openFeedback = () => document.getElementById('modal-feedback').classList.remove('hidden');
+    const openFeedback = () => {
+      document.getElementById('modal-profile').classList.add('hidden');
+      document.getElementById('modal-feedback').classList.remove('hidden');
+    };
     document.getElementById('btn-open-feedback').onclick = openFeedback;
     document.getElementById('btn-footer-feedback').onclick = openFeedback;
     document.getElementById('btn-close-feedback').onclick = () => document.getElementById('modal-feedback').classList.add('hidden');
@@ -3386,11 +3965,80 @@
     };
     document.getElementById('btn-enable-push').onclick = () => registerAndSaveFcmToken(false);
     document.getElementById('btn-export-ics').onclick = downloadICS;
+    document.getElementById('btn-export-backup').onclick = exportFullBackupJson;
+    document.getElementById('btn-import-backup').onclick = () => document.getElementById('backup-file-input').click();
+    document.getElementById('backup-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (file) await importFullBackupJson(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !currentUser.email) return showToast('Sign in first.');
+      const curPw = document.getElementById('cp-current').value;
+      const newPw = document.getElementById('cp-new').value;
+      try {
+        const cred = EmailAuthProvider.credential(currentUser.email, curPw);
+        await reauthenticateWithCredential(currentUser, cred);
+        await updatePassword(currentUser, newPw);
+        e.target.reset();
+        showToast('Password updated!');
+      } catch (err) {
+        showToast('Password update failed: ' + err.message.replace('Firebase: ', ''));
+      }
+    });
+
+    document.getElementById('btn-toggle-delete-account').onclick = () => {
+      const form = document.getElementById('delete-account-form');
+      const hidden = form.classList.toggle('hidden');
+      document.getElementById('btn-toggle-delete-account').textContent = hidden ? 'Show' : 'Hide';
+    };
+
+    document.getElementById('delete-account-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !currentUser.email) return;
+      const pw = document.getElementById('del-acct-password').value;
+      const uid = currentUser.uid;
+      const code = getMyFriendCode();
+      try {
+        const cred = EmailAuthProvider.credential(currentUser.email, pw);
+        await reauthenticateWithCredential(currentUser, cred);
+        await unregisterDevicePushToken(uid);
+
+        // Clean up user-owned Firestore documents before deleting Auth account
+        const journalSnap = await getDocs(collection(db, 'profiles', uid, 'journal_entries')).catch(() => null);
+        const cleanupOps = [
+          deleteDoc(doc(db, 'profiles', uid, 'private_data', 'account')),
+          deleteDoc(doc(db, 'profiles', uid, 'private_data', 'habits')),
+          deleteDoc(doc(db, 'profiles', uid))
+        ];
+        if (code) cleanupOps.push(deleteDoc(doc(db, 'friend_codes', code)));
+        if (journalSnap) {
+          journalSnap.docs.forEach((d) => cleanupOps.push(deleteDoc(d.ref)));
+        }
+        await Promise.allSettled(cleanupOps);
+
+        clearUserSnapshotCache(uid);
+        clearPersistedNudgeCooldowns();
+        hasChosenLocal = false;
+        document.getElementById('modal-profile').classList.add('hidden');
+        e.target.reset();
+        await deleteUser(currentUser);
+        showToast('Account deleted permanently.');
+      } catch (err) {
+        showToast('Delete account failed: ' + err.message.replace('Firebase: ', ''));
+      }
+    });
+
     document.getElementById('btn-local-mode').onclick = async () => {
       hasChosenLocal = true;
+      document.getElementById('modal-profile').classList.add('hidden');
       if (currentUser) {
         try {
+          await unregisterDevicePushToken(currentUser.uid);
           clearUserSnapshotCache(currentUser.uid);
+          clearPersistedNudgeCooldowns();
           await signOut(auth);
           showToast('Switched to Local Mode.');
         } catch (err) {
@@ -3402,14 +4050,70 @@
     };
     document.getElementById('btn-signout').onclick = async () => {
       hasChosenLocal = false;
+      document.getElementById('modal-profile').classList.add('hidden');
       try {
-        if (currentUser) clearUserSnapshotCache(currentUser.uid);
+        if (currentUser) {
+          await unregisterDevicePushToken(currentUser.uid);
+          clearUserSnapshotCache(currentUser.uid);
+        }
+        clearPersistedNudgeCooldowns();
         await signOut(auth);
         showToast('Signed out.');
       } catch (err) {
         showToast('Sign out failed: ' + err.message);
       }
     };
+
+    // Modal Backdrop Click & Escape Key Closer
+    function closeTopmostModal() {
+      const modals = ['modal-feedback', 'modal-timer', 'modal-calendar', 'modal-friend-profile', 'modal-profile', 'modal-auth'];
+      for (const id of modals) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          if (id === 'modal-timer') stopTimerLoop();
+          if (id === 'modal-friend-profile') viewingFriendUid = null;
+          if (id === 'modal-auth') hasChosenLocal = true;
+          el.classList.add('hidden');
+          return true;
+        }
+      }
+      return false;
+    }
+
+    ['modal-auth', 'modal-profile', 'modal-friend-profile', 'modal-calendar', 'modal-timer', 'modal-feedback'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('click', (e) => {
+        if (e.target === el) {
+          if (id === 'modal-timer') stopTimerLoop();
+          if (id === 'modal-friend-profile') viewingFriendUid = null;
+          if (id === 'modal-auth') hasChosenLocal = true;
+          el.classList.add('hidden');
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTopmostModal();
+    });
+
+    // Midnight Rollover & Foreground Resume Refresh
+    function checkDateRollover() {
+      const nowKey = toDateKey();
+      if (lastRenderedDateKey && nowKey !== lastRenderedDateKey) {
+        lastRenderedDateKey = nowKey;
+        const jDate = document.getElementById('journal-date');
+        if (jDate && !editingJournalId) jDate.value = nowKey;
+        renderAll();
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkDateRollover();
+        updatePushButtonUI();
+      }
+    });
+    setInterval(checkDateRollover, 60000);
     document.getElementById('btn-resend-verify').onclick = async () => {
       if (!currentUser) return;
       try {
@@ -3435,7 +4139,8 @@
 
     // ==================== AUTH & FAST REALTIME SYNC ====================
     function stopRealtimeListeners() {
-      if (unsubProfiles) { unsubProfiles(); unsubProfiles = null; }
+      if (unsubMyProfile) { unsubMyProfile(); unsubMyProfile = null; }
+      if (unsubFriendProfiles) { unsubFriendProfiles(); unsubFriendProfiles = null; }
       if (unsubPrivateAccount) { unsubPrivateAccount(); unsubPrivateAccount = null; }
       if (unsubPrivateHabits) { unsubPrivateHabits(); unsubPrivateHabits = null; }
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
@@ -3450,6 +4155,22 @@
       hasLiveProfileSnapshot = false;
       hasMigratedPublicIds = false;
       hasMigratedPrivateIds = false;
+    }
+
+    async function hydrateMissingFriendProfiles(friendUids, seq) {
+      const missing = (Array.isArray(friendUids) ? friendUids : []).filter((fid) => fid && fid !== currentUser?.uid && !allProfiles.has(fid));
+      if (!missing.length) return;
+      const results = await Promise.allSettled(missing.map((fid) => getDoc(doc(db, 'profiles', fid))));
+      if (seq !== authSessionSeq || !currentUser) return;
+      let changed = false;
+      results.forEach((res) => {
+        if (res.status === 'fulfilled' && res.value.exists()) {
+          const d = res.value;
+          allProfiles.set(d.id, { ...d.data(), uid: d.id });
+          changed = true;
+        }
+      });
+      if (changed) renderAll();
     }
 
     function loadLocalMode() {
@@ -3526,14 +4247,13 @@
     function startRealtimeListeners(uid, seq) {
       stopRealtimeListeners();
 
-      // 1. Live profiles listener
-      unsubProfiles = onSnapshot(collection(db, 'profiles'), (snap) => {
+      // 1a. Live listener for own profile doc ONLY (no full collection scan)
+      unsubMyProfile = onSnapshot(doc(db, 'profiles', uid), (snap) => {
         if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
-        allProfiles.clear();
-        snap.docs.forEach((d) => allProfiles.set(d.id, { ...d.data(), uid: d.id }));
-        if (allProfiles.has(uid)) {
+        if (snap.exists()) {
           hasLiveProfileSnapshot = true;
-          const mine = allProfiles.get(uid);
+          const mine = { ...snap.data(), uid };
+          allProfiles.set(uid, mine);
           const normMine = normalizeHabitList(mine.habits, false);
           currentProfile = {
             ...defaultProfile(),
@@ -3548,10 +4268,32 @@
             setDoc(doc(db, 'profiles', uid), { habits: normMine.items }, { merge: true }).catch(() => {});
           }
           saveUserSnapshotCache();
+          hydrateMissingFriendProfiles(currentProfile.friends, seq);
+          renderAll();
+        }
+      }, (err) => {
+        if (seq === authSessionSeq) showToast('Could not load profile: ' + err.message);
+      });
+
+      // 1b. Scoped live listener for mutual friend profiles ONLY (array-contains uid)
+      const qFriends = query(collection(db, 'profiles'), where('friends', 'array-contains', uid));
+      unsubFriendProfiles = onSnapshot(qFriends, (snap) => {
+        if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
+        const freshFriendIds = new Set();
+        snap.docs.forEach((d) => {
+          freshFriendIds.add(d.id);
+          allProfiles.set(d.id, { ...d.data(), uid: d.id });
+        });
+        // Remove stale entries no longer in either mutual list or currentProfile.friends
+        const myFriendSet = new Set(currentProfile.friends || []);
+        for (const existingUid of Array.from(allProfiles.keys())) {
+          if (existingUid !== uid && !freshFriendIds.has(existingUid) && !myFriendSet.has(existingUid)) {
+            allProfiles.delete(existingUid);
+          }
         }
         renderAll();
       }, (err) => {
-        if (seq === authSessionSeq) showToast('Could not load profiles: ' + err.message);
+        if (seq === authSessionSeq) showToast('Could not load friend profiles: ' + err.message);
       });
 
       // 2. Live owner-only private account listener (friendCode, duoInvites, fcmTokens)
@@ -3614,6 +4356,7 @@
       }
 
       lastSignedInUid = user.uid;
+      loadPersistedNudgeCooldowns();
       document.getElementById('modal-auth').classList.add('hidden');
       document.getElementById('verify-banner').classList.toggle('hidden', user.emailVerified);
 

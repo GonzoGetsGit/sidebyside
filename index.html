@@ -370,7 +370,7 @@
 
     <!-- Bottom-center Version Ticker + Quick Feedback Link -->
     <footer class="text-center text-[11px] text-slate-400 pt-2 flex items-center justify-center gap-3">
-      <span>SidebySide v2.8</span>
+      <span>SidebySide v2.9</span>
       <span>•</span>
       <button type="button" id="btn-footer-feedback" class="underline hover:text-indigo-600 cursor-pointer">Feedback</button>
     </footer>
@@ -555,7 +555,7 @@
           <option value="other">Other</option>
         </select>
         <textarea id="feedback-message" required rows="4" maxlength="1000" placeholder="Describe the issue or idea..." class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
-        <p class="text-[11px] text-slate-400">App version (v2.8) and display mode attach automatically.</p>
+        <p class="text-[11px] text-slate-400">App version (v2.9) and display mode attach automatically.</p>
         <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Submit Feedback</button>
       </form>
     </div>
@@ -605,7 +605,7 @@
       appId: '1:817542811493:web:c018e7f90de0da6f259b8c'
     };
 
-    const APP_VERSION = 'SidebySide v2.8';
+    const APP_VERSION = 'SidebySide v2.9';
     const VAPID_KEY = 'BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4';
     const REQUIRE_EMAIL_VERIFICATION = true;
     const LOCAL_PROFILE_KEY = 'sidebyside_local_profile_v22';
@@ -615,6 +615,8 @@
     const USER_CACHE_PREFIX = 'sidebyside_user_cache_v24_';
     const NUDGE_COOLDOWN_KEY = 'sidebyside_nudge_cooldowns_v28';
     const DEVICE_FCM_TOKEN_KEY = 'sidebyside_device_fcm_token_v28';
+    const FEED_MAX_LIMIT = 200;
+    const JOURNAL_LIMIT = 100;
     const REACTION_EMOJIS = ['🔥', '❤️', '👏', '🎉', '💪', '🙌', '😮', '😂'];
     const DISPOSABLE_DOMAINS = new Set([
       'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
@@ -702,10 +704,12 @@
     const nudgeCooldowns = new Map();
     const reactingPostIds = new Set();
     const locallyRemovedFriends = new Set();
+    const missingFriendUids = new Set();
     let authSessionSeq = 0;
     let hasLiveProfileSnapshot = false;
     let hasMigratedPublicIds = false;
     let hasMigratedPrivateIds = false;
+    let legacyExhausted = false;
     let rawMsCount = 0;
     let rawLegacyCount = 0;
     let unsubFeedMs = null;
@@ -1118,6 +1122,20 @@
       return [...new Set(raw.map((t) => String(t || '').replace(':', '').trim()).filter(isValid24hTime))].sort();
     }
 
+    function hasAnyTimedHabit() {
+      return getAllMyHabits().some((h) => getHabitReminderTimes(h).length > 0);
+    }
+
+    function getExpectedReminderFlags(hasPushOverride = null) {
+      const hasPushToken = hasPushOverride !== null
+        ? Boolean(hasPushOverride)
+        : Boolean(currentProfile.hasPushToken || (Array.isArray(privateAccount.fcmTokens) && privateAccount.fcmTokens.length > 0));
+      return {
+        hasPushToken,
+        remindersActive: Boolean(hasPushToken && hasAnyTimedHabit())
+      };
+    }
+
     // Fast Per-User Snapshot Cache (cleared automatically on sign-out for shared-device privacy)
     function saveUserSnapshotCache() {
       if (!currentUser) return;
@@ -1523,13 +1541,19 @@
       if (!token) return;
       localFcmToken = '';
       try { localStorage.removeItem(DEVICE_FCM_TOKEN_KEY); } catch {}
+
+      const remaining = (Array.isArray(privateAccount.fcmTokens) ? privateAccount.fcmTokens : []).filter((t) => t && t !== token);
+      const profPatch = { fcmTokens: arrayRemove(token) };
+      if (remaining.length === 0) {
+        profPatch.hasPushToken = false;
+        profPatch.remindersActive = false;
+      }
+
       await Promise.allSettled([
         setDoc(doc(db, 'profiles', uid, 'private_data', 'account'), {
           fcmTokens: arrayRemove(token)
         }, { merge: true }),
-        setDoc(doc(db, 'profiles', uid), {
-          fcmTokens: arrayRemove(token)
-        }, { merge: true })
+        setDoc(doc(db, 'profiles', uid), profPatch, { merge: true })
       ]);
     }
 
@@ -1574,11 +1598,38 @@
         }
         localFcmToken = token;
         try { localStorage.setItem(DEVICE_FCM_TOKEN_KEY, token); } catch {}
-        await setDoc(doc(db, 'profiles', currentUser.uid, 'private_data', 'account'), {
-          fcmToken: token,
-          fcmTokens: arrayUnion(token),
-          timezone: getDeviceTimezone()
-        }, { merge: true });
+
+        const deviceTz = getDeviceTimezone();
+        const flags = getExpectedReminderFlags(true);
+        const tokenKnown = Array.isArray(privateAccount.fcmTokens) && privateAccount.fcmTokens.includes(token);
+        const flagsMatch = currentProfile.hasPushToken === flags.hasPushToken
+          && currentProfile.remindersActive === flags.remindersActive
+          && currentProfile.timezone === deviceTz;
+
+        // Skip redundant Firestore writes on silent reloads when token and flags already match
+        if (silent && tokenKnown && flagsMatch) {
+          updatePushButtonUI();
+          return;
+        }
+
+        const writes = [
+          setDoc(doc(db, 'profiles', currentUser.uid, 'private_data', 'account'), {
+            fcmToken: token,
+            fcmTokens: arrayUnion(token),
+            timezone: deviceTz
+          }, { merge: true })
+        ];
+        if (!flagsMatch) {
+          currentProfile.hasPushToken = flags.hasPushToken;
+          currentProfile.remindersActive = flags.remindersActive;
+          currentProfile.timezone = deviceTz;
+          writes.push(setDoc(doc(db, 'profiles', currentUser.uid), {
+            hasPushToken: flags.hasPushToken,
+            remindersActive: flags.remindersActive,
+            timezone: deviceTz
+          }, { merge: true }));
+        }
+        await Promise.all(writes);
         updatePushButtonUI();
         if (!silent) showToast('🔔 Push reminders enabled!');
       } catch (err) {
@@ -2432,7 +2483,7 @@
         return true;
       });
 
-      const mayHaveMore = rawMsCount >= feedLimit || rawLegacyCount >= feedLimit;
+      const mayHaveMore = feedLimit < FEED_MAX_LIMIT && (rawMsCount >= feedLimit || (!legacyExhausted && rawLegacyCount >= feedLimit));
       loadMoreBtn.classList.toggle('hidden', !currentUser || !mayHaveMore);
 
       if (!filtered.length) {
@@ -2646,7 +2697,7 @@
         return;
       }
 
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.8//EN'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.9//EN'];
       const base = new Date();
       for (const h of habits) {
         const slots = getHabitReminderTimes(h);
@@ -3217,6 +3268,8 @@
       const reminderTime = reminderTimes[0] || '';
 
       let previousDuoUid = '';
+      let pubChanged = false;
+      let privChanged = false;
       if (editingHabit) {
         const oldList = editingHabit.isPrivate ? privateHabits : currentProfile.habits;
         const idx = oldList.findIndex((h) => String(h.id) === String(editingHabit.id));
@@ -3229,9 +3282,13 @@
           };
           if (editingHabit.isPrivate === isPrivate) {
             oldList[idx] = updated;
+            if (isPrivate) privChanged = true;
+            else pubChanged = true;
           } else {
             oldList.splice(idx, 1);
             (isPrivate ? privateHabits : currentProfile.habits).push(updated);
+            pubChanged = true;
+            privChanged = true;
           }
         }
       } else {
@@ -3245,13 +3302,23 @@
         };
         (isPrivate ? privateHabits : currentProfile.habits).push(newHabit);
         calHabitId = newHabit.id;
+        if (isPrivate) privChanged = true;
+        else pubChanged = true;
       }
 
       resetHabitForm(true);
       renderAll();
 
-      await persistPublicProfile({ habits: currentProfile.habits || [] });
-      await persistPrivateHabits();
+      const nextFlags = getExpectedReminderFlags();
+      const remFlagChanged = currentProfile.remindersActive !== nextFlags.remindersActive;
+      if (pubChanged || remFlagChanged) {
+        currentProfile.remindersActive = nextFlags.remindersActive;
+        const pubPayload = pubChanged
+          ? { habits: currentProfile.habits || [], remindersActive: nextFlags.remindersActive }
+          : { remindersActive: nextFlags.remindersActive };
+        await persistPublicProfile(pubPayload);
+      }
+      if (privChanged) await persistPrivateHabits();
 
       let toastMsg = 'Habit saved.';
       if (duoPartnerUid && duoPartnerUid !== previousDuoUid && currentUser) {
@@ -3331,8 +3398,16 @@
         pendingDeleteHabitId = null;
         reconcileDeletedHabitModals();
         renderAll();
-        await persistPublicProfile({ habits: currentProfile.habits || [] });
-        await persistPrivateHabits();
+        const nextFlags = getExpectedReminderFlags();
+        const remFlagChanged = currentProfile.remindersActive !== nextFlags.remindersActive;
+        if (!isPriv || remFlagChanged) {
+          currentProfile.remindersActive = nextFlags.remindersActive;
+          const pubPayload = !isPriv
+            ? { habits: currentProfile.habits || [], remindersActive: nextFlags.remindersActive }
+            : { remindersActive: nextFlags.remindersActive };
+          await persistPublicProfile(pubPayload);
+        }
+        if (isPriv) await persistPrivateHabits();
         showToast('Habit deleted.');
       }
     });
@@ -3500,7 +3575,7 @@
     });
 
     document.getElementById('btn-load-more').addEventListener('click', () => {
-      feedLimit += 50;
+      feedLimit = Math.min(FEED_MAX_LIMIT, feedLimit + 50);
       subscribeFeed();
     });
 
@@ -3760,6 +3835,7 @@
         if (targetUid === currentUser.uid) return showToast('That is your own code.');
 
         locallyRemovedFriends.delete(targetUid);
+        missingFriendUids.delete(targetUid);
         await setDoc(doc(db, 'profiles', currentUser.uid), {
           friends: arrayUnion(targetUid)
         }, { merge: true });
@@ -4150,6 +4226,8 @@
       legacyBackfillPosts.clear();
       reactingPostIds.clear();
       locallyRemovedFriends.clear();
+      missingFriendUids.clear();
+      legacyExhausted = false;
       rawMsCount = 0;
       rawLegacyCount = 0;
       hasLiveProfileSnapshot = false;
@@ -4158,16 +4236,23 @@
     }
 
     async function hydrateMissingFriendProfiles(friendUids, seq) {
-      const missing = (Array.isArray(friendUids) ? friendUids : []).filter((fid) => fid && fid !== currentUser?.uid && !allProfiles.has(fid));
+      const missing = (Array.isArray(friendUids) ? friendUids : []).filter(
+        (fid) => fid && fid !== currentUser?.uid && !allProfiles.has(fid) && !missingFriendUids.has(fid)
+      );
       if (!missing.length) return;
       const results = await Promise.allSettled(missing.map((fid) => getDoc(doc(db, 'profiles', fid))));
       if (seq !== authSessionSeq || !currentUser) return;
       let changed = false;
-      results.forEach((res) => {
-        if (res.status === 'fulfilled' && res.value.exists()) {
-          const d = res.value;
-          allProfiles.set(d.id, { ...d.data(), uid: d.id });
-          changed = true;
+      results.forEach((res, idx) => {
+        const fid = missing[idx];
+        if (res.status === 'fulfilled') {
+          if (res.value.exists()) {
+            const d = res.value;
+            allProfiles.set(d.id, { ...d.data(), uid: d.id });
+            changed = true;
+          } else {
+            missingFriendUids.add(fid);
+          }
         }
       });
       if (changed) renderAll();
@@ -4211,11 +4296,13 @@
     }
 
     async function backfillLegacyPostsOnce(seq) {
+      if (legacyExhausted) return;
       try {
         const qLegacy = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'), limit(feedLimit));
         const snap = await getDocs(qLegacy);
         if (seq !== authSessionSeq || !currentUser) return;
         rawLegacyCount = snap.size;
+        if (snap.size < feedLimit) legacyExhausted = true;
         legacyBackfillPosts.clear();
         snap.docs.forEach((d) => legacyBackfillPosts.set(d.id, { ...d.data(), id: d.id }));
         rebuildMergedFeed();
@@ -4225,9 +4312,7 @@
     function subscribeFeed(seq = authSessionSeq) {
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
       liveMsPosts.clear();
-      legacyBackfillPosts.clear();
       rawMsCount = 0;
-      rawLegacyCount = 0;
 
       // Single live listener on modern createdAtMs posts + one-time legacy backfill
       const qMs = query(collection(db, 'checkins'), orderBy('createdAtMs', 'desc'), limit(feedLimit));
@@ -4326,8 +4411,9 @@
       // 4. Single live check-ins feed + one-time legacy backfill
       subscribeFeed(seq);
 
-      // 5. Live private journal listener
-      unsubJournal = onSnapshot(collection(db, 'profiles', uid, 'journal_entries'), (snap) => {
+      // 5. Bounded live private journal listener (most recent 100 entries)
+      const qJournal = query(collection(db, 'profiles', uid, 'journal_entries'), orderBy('createdAtMs', 'desc'), limit(JOURNAL_LIMIT));
+      unsubJournal = onSnapshot(qJournal, (snap) => {
         if (seq !== authSessionSeq || currentUser?.uid !== uid) return;
         journalEntries = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
         saveUserSnapshotCache();
@@ -4415,22 +4501,37 @@
           }
           privateAccount.friendCode = code;
 
-          // Migrate sensitive fields (friendCode, fcmTokens, duoInvites) into owner-only private_data/account + friend_codes/{CODE}
-          const acctPatch = { friendCode: code, timezone: deviceTz };
           const legacyTokens = [
             ...(Array.isArray(data.fcmTokens) ? data.fcmTokens : []),
             ...(data.fcmToken ? [data.fcmToken] : [])
           ].filter(Boolean);
+          const knownTokens = [
+            ...(Array.isArray(existingAcct.fcmTokens) ? existingAcct.fcmTokens : []),
+            ...(existingAcct.fcmToken ? [existingAcct.fcmToken] : []),
+            ...legacyTokens
+          ].filter(Boolean);
+
+          // Write private_data/account and friend_codes ONLY when fields actually change
+          const acctPatch = {};
+          if (existingAcct.friendCode !== code) acctPatch.friendCode = code;
+          if (existingAcct.timezone !== deviceTz) acctPatch.timezone = deviceTz;
           if (legacyTokens.length) acctPatch.fcmTokens = arrayUnion(...legacyTokens);
           if (Array.isArray(data.duoInvites) && data.duoInvites.length) {
             acctPatch.duoInvites = arrayUnion(...data.duoInvites);
           }
 
-          await Promise.all([
-            setDoc(acctRef, acctPatch, { merge: true }),
-            setDoc(doc(db, 'friend_codes', code), { uid: user.uid, updatedAtMs: Date.now() }, { merge: true })
-          ]);
+          const needsCodeWrite = !existingAcct.codeRegistered || existingAcct.friendCode !== code;
+          if (needsCodeWrite) acctPatch.codeRegistered = true;
 
+          const initWrites = [];
+          if (Object.keys(acctPatch).length) initWrites.push(setDoc(acctRef, acctPatch, { merge: true }));
+          if (needsCodeWrite) {
+            initWrites.push(setDoc(doc(db, 'friend_codes', code), { uid: user.uid, updatedAtMs: Date.now() }, { merge: true }));
+          }
+          if (initWrites.length) await Promise.all(initWrites);
+
+          const hasPushFlag = knownTokens.length > 0;
+          const remindersFlag = Boolean(hasPushFlag && hasAnyTimedHabit());
           const pubPatch = {};
           if (normPub.migrated && !hasMigratedPublicIds) {
             hasMigratedPublicIds = true;
@@ -4439,6 +4540,14 @@
           if (data.timezone !== deviceTz) {
             currentProfile.timezone = deviceTz;
             pubPatch.timezone = deviceTz;
+          }
+          if (data.hasPushToken !== hasPushFlag) {
+            currentProfile.hasPushToken = hasPushFlag;
+            pubPatch.hasPushToken = hasPushFlag;
+          }
+          if (data.remindersActive !== remindersFlag) {
+            currentProfile.remindersActive = remindersFlag;
+            pubPatch.remindersActive = remindersFlag;
           }
           // Strip sensitive legacy fields from public profile after safe migration
           if ('friendCode' in data) pubPatch.friendCode = deleteField();
@@ -4463,6 +4572,8 @@
             friends: [],
             freezeTokens: 0,
             xp: 0,
+            hasPushToken: false,
+            remindersActive: false,
             timezone: deviceTz
           };
           currentProfile = { ...defaultProfile(), ...newPublicProfile };
@@ -4470,7 +4581,7 @@
 
           await Promise.all([
             setDoc(profRef, newPublicProfile, { merge: true }),
-            setDoc(acctRef, { friendCode: newCode, duoInvites: [], fcmTokens: [], timezone: deviceTz }, { merge: true }),
+            setDoc(acctRef, { friendCode: newCode, codeRegistered: true, duoInvites: [], fcmTokens: [], timezone: deviceTz }, { merge: true }),
             setDoc(doc(db, 'friend_codes', newCode), { uid: user.uid, updatedAtMs: Date.now() }, { merge: true })
           ]);
         }

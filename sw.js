@@ -1,6 +1,5 @@
-// SidebySide Service Worker (sw.js)
-const CACHE_NAME = 'sidebyside-v8';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'sidebyside-v10';
+const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
@@ -8,109 +7,134 @@ const ASSETS_TO_CACHE = [
   './icon-512.jpeg'
 ];
 
-// Install Event: Cache core app files
+const LIVE_API_HOSTS = [
+  'firestore.googleapis.com',
+  'identitytoolkit.googleapis.com',
+  'securetoken.googleapis.com',
+  'fcm.googleapis.com',
+  'fcmregistrations.googleapis.com',
+  'firebaseinstallations.googleapis.com'
+];
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
-  );
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+  );
 });
 
-// Activate Event: Clean up old caches and take control immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      );
-    })
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch Event:
-// - Skip non-GET & cross-origin Firebase streams (iOS Safari safe)
-// - Runtime cache for Tailwind CDN so styling works offline
-// - Network-First for same-origin HTML/navigation
-// - Cache-First for same-origin static assets
+function isLiveApiRequest(url) {
+  return LIVE_API_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith('.' + host));
+}
+
+function isCacheableCdnAsset(url) {
+  return (
+    url.hostname === 'cdn.tailwindcss.com' ||
+    (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'))
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  if (req.url.includes('cdn.tailwindcss.com')) {
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
+    return;
+  }
+
+  if (isLiveApiRequest(url)) return;
+
+  if (isCacheableCdnAsset(url)) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req).then((cached) =>
-          cached || fetch(req).then((response) => {
-            cache.put(req, response.clone());
-            return response;
-          }).catch(() => new Response('', { status: 503 }))
+          cached || fetch(req).then((res) => {
+            if (res && (res.ok || res.type === 'opaque')) {
+              cache.put(req, res.clone());
+            }
+            return res;
+          })
         )
       )
     );
     return;
   }
 
-  let reqUrl;
-  try {
-    reqUrl = new URL(req.url);
-  } catch {
-    return;
-  }
-  if (reqUrl.origin !== self.location.origin) return;
-
-  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+  if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          return response;
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
+          }
+          return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then((cachedResponse) => {
-      return cachedResponse || fetch(req).catch(() => new Response('', { status: 503 }));
-    })
-  );
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      caches.match(req).then((cached) =>
+        cached || fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+      )
+    );
+  }
 });
 
-// Push Event: Display incoming FCM push notifications
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
     payload = event.data ? event.data.json() : {};
-  } catch (e) {
-    payload = { notification: { title: 'SidebySide', body: event.data ? event.data.text() : '' } };
+  } catch {
+    payload = { notification: { body: event.data ? event.data.text() : 'New SidebySide update.' } };
   }
-  const notif = payload.notification || payload;
-  const title = notif.title || 'SidebySide Reminder';
-  const options = {
-    body: notif.body || 'Time to check in on your habits!',
-    icon: './icon-192.jpeg',
-    badge: './icon-192.jpeg',
-    data: payload.data || {}
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+
+  const title = payload.notification?.title || payload.data?.title || 'SidebySide';
+  const body = payload.notification?.body || payload.data?.body || 'You have a new update.';
+  const iconUrl = new URL('./icon-192.jpeg', self.registration.scope).href;
+  const targetUrl = payload.data?.url || payload.fcmOptions?.link || self.registration.scope;
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: iconUrl,
+      badge: iconUrl,
+      data: { url: targetUrl }
+    })
+  );
 });
 
-// Notification Click Event: Open or focus the SidebySide app
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = event.notification.data?.url || self.registration.scope;
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if ('focus' in client) return client.focus();
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          return client.focus();
+        }
       }
-      if (clients.openWindow) return clients.openWindow('./index.html');
+      return self.clients.openWindow(targetUrl);
     })
   );
 });

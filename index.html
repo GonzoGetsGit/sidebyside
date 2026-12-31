@@ -390,7 +390,7 @@
 
     <!-- Bottom-center Version Ticker + Quick Feedback Link -->
     <footer class="text-center text-[11px] text-slate-400 pt-2 flex items-center justify-center gap-3">
-      <span>SidebySide v2.10</span>
+      <span>SidebySide v2.11</span>
       <span>•</span>
       <button type="button" id="btn-footer-feedback" class="underline hover:text-indigo-600 cursor-pointer">Feedback</button>
     </footer>
@@ -575,7 +575,7 @@
           <option value="other">Other</option>
         </select>
         <textarea id="feedback-message" required rows="4" maxlength="1000" placeholder="Describe the issue or idea..." class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
-        <p class="text-[11px] text-slate-400">App version (v2.10) and display mode attach automatically.</p>
+        <p class="text-[11px] text-slate-400">App version (v2.11) and display mode attach automatically.</p>
         <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Submit Feedback</button>
       </form>
     </div>
@@ -625,7 +625,7 @@
       appId: '1:817542811493:web:c018e7f90de0da6f259b8c'
     };
 
-    const APP_VERSION = 'SidebySide v2.10';
+    const APP_VERSION = 'SidebySide v2.11';
     const CURRENT_SCHEMA_VERSION = 3;
     const VAPID_KEY = 'BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4';
     const REQUIRE_EMAIL_VERIFICATION = true;
@@ -633,7 +633,7 @@
     const LOCAL_PRIVATE_KEY = 'sidebyside_local_private_v22';
     const LOCAL_FEED_KEY = 'sidebyside_local_feed_v22';
     const LOCAL_JOURNAL_KEY = 'sidebyside_local_journal_v23';
-    const USER_CACHE_PREFIX = 'sidebyside_user_cache_v210_';
+    const USER_CACHE_PREFIX = 'sidebyside_user_cache_v211_';
     const APP_VERSION_STORAGE_KEY = 'sidebyside_last_app_version';
     const NUDGE_COOLDOWN_KEY = 'sidebyside_nudge_cooldowns_v28';
     const DEVICE_FCM_TOKEN_KEY = 'sidebyside_device_fcm_token_v28';
@@ -691,7 +691,7 @@
     let currentUser = null;
     let lastSignedInUid = null;
     let hasChosenLocal = false;
-    let currentProfile = defaultProfile();
+    let currentProfile = defaultProfile(true);
     let privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [] };
     let privateHabits = [];
     let journalEntries = [];
@@ -767,11 +767,11 @@
       }
     }
 
-    function defaultProfile() {
+    function defaultProfile(isLocal = false) {
       return {
-        uid: 'local',
-        displayName: 'Local User',
-        name: 'Local User',
+        uid: isLocal ? 'local' : '',
+        displayName: isLocal ? 'Local User' : '',
+        name: isLocal ? 'Local User' : '',
         habits: [],
         friends: [],
         duoInvites: [],
@@ -972,7 +972,12 @@
     }
 
     function getProfileName(profile, fallback = 'Friend') {
-      return (profile?.displayName || profile?.name || fallback).trim() || fallback;
+      const isCloud = Boolean(profile?.uid && profile.uid !== 'local');
+      const rawDisp = String(profile?.displayName || '').trim();
+      const rawName = String(profile?.name || '').trim();
+      const cleanDisp = isCloud && rawDisp === 'Local User' ? '' : rawDisp;
+      const cleanName = isCloud && rawName === 'Local User' ? '' : rawName;
+      return cleanDisp || cleanName || String(fallback || '').trim();
     }
 
     function getPostUid(post) {
@@ -1202,8 +1207,15 @@
       try {
         const raw = JSON.parse(localStorage.getItem(USER_CACHE_PREFIX + uid) || 'null');
         if (!raw || !raw.profile) return false;
-        currentProfile = { ...defaultProfile(), ...raw.profile, uid };
-        currentProfile.habits = normalizeHabitList(currentProfile.habits, false).items;
+        const cachedProf = { ...raw.profile, uid };
+        const cachedName = getProfileName(cachedProf, '');
+        currentProfile = {
+          ...defaultProfile(false),
+          ...cachedProf,
+          displayName: cachedName,
+          name: cachedName,
+          habits: normalizeHabitList(cachedProf.habits, false).items
+        };
         privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [], ...(raw.privateAccount || {}) };
         privateHabits = normalizeHabitList(raw.privateHabits, true).items;
         journalEntries = Array.isArray(raw.journalEntries) ? raw.journalEntries : [];
@@ -1321,11 +1333,15 @@
     }
 
     function normalizeProfileRecord(raw, uid) {
-      const norm = normalizeHabitList(raw?.habits, false);
+      const src = raw && typeof raw === 'object' ? raw : {};
+      const norm = normalizeHabitList(src.habits, false);
+      const resolvedName = getProfileName({ ...src, uid }, '');
       return {
-        ...defaultProfile(),
-        ...(raw || {}),
+        ...defaultProfile(false),
+        ...src,
         uid,
+        displayName: resolvedName,
+        name: resolvedName,
         habits: norm.items
       };
     }
@@ -3221,7 +3237,7 @@
         return;
       }
 
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.10//EN'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.11//EN'];
       const base = new Date();
       for (const h of habits) {
         const slots = getHabitReminderTimes(h);
@@ -3790,7 +3806,7 @@
           .map((el) => el.dataset.habitRowId)
           .join(',');
         dragRow.classList.add('dragging-row');
-        handle.setPointerCapture?.(e.pointerId);
+        containerEl.setPointerCapture?.(e.pointerId);
       });
 
       containerEl.addEventListener('pointermove', (e) => {
@@ -4974,12 +4990,16 @@
       privateAccount = { friendCode: '', duoInvites: [], fcmTokens: [] };
       document.getElementById('modal-timer').classList.add('hidden');
       try {
-        const rawProf = JSON.parse(localStorage.getItem(LOCAL_PROFILE_KEY) || 'null') || defaultProfile();
+        const rawProf = JSON.parse(localStorage.getItem(LOCAL_PROFILE_KEY) || 'null') || defaultProfile(true);
         const normPub = normalizeHabitList(rawProf.habits, false);
         const normPriv = normalizeHabitList(JSON.parse(localStorage.getItem(LOCAL_PRIVATE_KEY) || '[]'), true);
+        const localName = getProfileName({ ...rawProf, uid: 'local' }, 'Local User');
         currentProfile = {
-          ...defaultProfile(),
+          ...defaultProfile(true),
           ...rawProf,
+          uid: 'local',
+          displayName: localName,
+          name: localName,
           habits: normPub.items,
           habitOrderMode: rawProf.habitOrderMode || 'time',
           schemaVersion: CURRENT_SCHEMA_VERSION
@@ -4994,7 +5014,7 @@
           localStorage.setItem(LOCAL_PRIVATE_KEY, JSON.stringify(privateHabits));
         }
       } catch {
-        currentProfile = defaultProfile();
+        currentProfile = defaultProfile(true);
         privateHabits = [];
         journalEntries = [];
         feedPosts = [];
@@ -5057,12 +5077,15 @@
           hasLiveProfileSnapshot = true;
           const mine = { ...snap.data(), uid };
           const normMine = normalizeHabitList(mine.habits, false);
+          const emailFallback = (currentUser?.email || 'Friend').split('@')[0];
+          const selfFallback = getProfileName(currentProfile, emailFallback);
+          const resolvedSelfName = getProfileName(mine, selfFallback);
           const normalizedProfile = {
-            ...defaultProfile(),
+            ...defaultProfile(false),
             ...mine,
             uid,
-            displayName: getProfileName(mine, getProfileName(currentProfile)),
-            name: getProfileName(mine, getProfileName(currentProfile)),
+            displayName: resolvedSelfName,
+            name: resolvedSelfName,
             habits: normMine.items,
             habitOrderMode: mine.habitOrderMode || 'time',
             schemaVersion: CURRENT_SCHEMA_VERSION
@@ -5206,12 +5229,12 @@
 
         if (profSnap.exists()) {
           const data = profSnap.data();
-          const resolvedName = getProfileName(data, pendingSignupName || (user.email || 'Friend').split('@')[0]);
+          const resolvedName = getProfileName({ ...data, uid: user.uid }, pendingSignupName || user.displayName || (user.email || 'Friend').split('@')[0]);
           const normPub = normalizeHabitList(data.habits, false);
 
           if (!hasLiveProfileSnapshot) {
             currentProfile = {
-              ...defaultProfile(),
+              ...defaultProfile(false),
               ...data,
               uid: user.uid,
               displayName: resolvedName,
@@ -5259,6 +5282,10 @@
           const hasPushFlag = knownTokens.length > 0;
           const remindersFlag = Boolean(hasPushFlag && hasAnyTimedHabit());
           const pubPatch = {};
+          if ((!data.displayName || data.displayName === 'Local User') && resolvedName && resolvedName !== 'Local User') {
+            pubPatch.displayName = resolvedName;
+            if (!data.name || data.name === 'Local User') pubPatch.name = resolvedName;
+          }
           if ((normPub.migrated || (data.schemaVersion || 0) < CURRENT_SCHEMA_VERSION || !data.habitOrderMode) && !hasMigratedPublicIds) {
             hasMigratedPublicIds = true;
             pubPatch.habits = normPub.items;

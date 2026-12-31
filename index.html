@@ -45,6 +45,7 @@
     .grid { display: grid; }
     .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .grid-cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .grid-cols-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
     .items-center { align-items: center; }
     .justify-between { justify-content: space-between; }
     .justify-center { justify-content: center; }
@@ -53,6 +54,15 @@
     .rounded-xl { border-radius: 0.75rem; }
     .z-40 { z-index: 40; }
     .z-50 { z-index: 50; }
+    .drag-handle {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .drag-handle:active { cursor: grabbing; }
+    .dragging-row { opacity: 0.45; }
+    .drag-over-row { outline: 2px solid #4f46e5; outline-offset: -2px; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen pb-32">
@@ -100,6 +110,7 @@
               <p id="today-date-label" class="text-xs text-slate-400"></p>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              <button type="button" id="btn-sort-time-today" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Sorted: Time</button>
               <button type="button" id="btn-toggle-due-today" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Due Today</button>
               <button type="button" id="btn-toggle-hide-done" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Hide Done</button>
               <span id="freeze-pill" class="text-xs font-semibold px-2 py-1 rounded-full bg-sky-50 text-sky-700">❄️ 0</span>
@@ -246,6 +257,12 @@
             <input id="habit-yearly-day" type="number" min="1" max="31" value="1" class="w-20 border border-slate-200 rounded-lg p-1.5 text-sm" />
           </div>
 
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="habit-target-count" class="text-slate-600 font-semibold">Target count:</label>
+            <input id="habit-target-count" type="number" min="1" max="31" value="1" class="w-20 border border-slate-200 rounded-lg p-1.5 text-sm" />
+            <span id="habit-target-unit" class="text-slate-500">times per day</span>
+          </div>
+
           <select id="habit-duo" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm bg-white">
             <option value="">No Duo partner (solo habit)</option>
           </select>
@@ -261,9 +278,12 @@
 
       <!-- Your Habits (Max 3 visible, scrollable) -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <h3 class="font-bold text-base">Your Habits</h3>
-          <span id="manage-habits-count" class="text-[11px] text-slate-400"></span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-sort-time-manage" class="text-[11px] font-semibold px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Sorted: Time</button>
+            <span id="manage-habits-count" class="text-[11px] text-slate-400"></span>
+          </div>
         </div>
         <div id="manage-habits-list" class="habit-scroll space-y-2 pr-1"></div>
         <p id="manage-scroll-hint" class="hidden text-[11px] text-slate-400 text-center pt-1"></p>
@@ -370,7 +390,7 @@
 
     <!-- Bottom-center Version Ticker + Quick Feedback Link -->
     <footer class="text-center text-[11px] text-slate-400 pt-2 flex items-center justify-center gap-3">
-      <span>SidebySide v2.9</span>
+      <span>SidebySide v2.10</span>
       <span>•</span>
       <button type="button" id="btn-footer-feedback" class="underline hover:text-indigo-600 cursor-pointer">Feedback</button>
     </footer>
@@ -555,7 +575,7 @@
           <option value="other">Other</option>
         </select>
         <textarea id="feedback-message" required rows="4" maxlength="1000" placeholder="Describe the issue or idea..." class="w-full border border-slate-200 rounded-xl p-2.5 text-sm"></textarea>
-        <p class="text-[11px] text-slate-400">App version (v2.9) and display mode attach automatically.</p>
+        <p class="text-[11px] text-slate-400">App version (v2.10) and display mode attach automatically.</p>
         <button type="submit" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold cursor-pointer">Submit Feedback</button>
       </form>
     </div>
@@ -605,14 +625,16 @@
       appId: '1:817542811493:web:c018e7f90de0da6f259b8c'
     };
 
-    const APP_VERSION = 'SidebySide v2.9';
+    const APP_VERSION = 'SidebySide v2.10';
+    const CURRENT_SCHEMA_VERSION = 3;
     const VAPID_KEY = 'BP6bFRytUxvbdSGHFFvb_kdYFXe8p26B39bS8snWC3wdsQEPmnjoP5VaSpRCxwOdZgTrA0aL3FeDPmuiec5-9w4';
     const REQUIRE_EMAIL_VERIFICATION = true;
     const LOCAL_PROFILE_KEY = 'sidebyside_local_profile_v22';
     const LOCAL_PRIVATE_KEY = 'sidebyside_local_private_v22';
     const LOCAL_FEED_KEY = 'sidebyside_local_feed_v22';
     const LOCAL_JOURNAL_KEY = 'sidebyside_local_journal_v23';
-    const USER_CACHE_PREFIX = 'sidebyside_user_cache_v24_';
+    const USER_CACHE_PREFIX = 'sidebyside_user_cache_v210_';
+    const APP_VERSION_STORAGE_KEY = 'sidebyside_last_app_version';
     const NUDGE_COOLDOWN_KEY = 'sidebyside_nudge_cooldowns_v28';
     const DEVICE_FCM_TOKEN_KEY = 'sidebyside_device_fcm_token_v28';
     const FEED_MAX_LIMIT = 200;
@@ -688,6 +710,7 @@
     let selectedJournalMood = '😌';
     let selectedWeeklyDays = new Set();
     let selectedTimeSlots = [];
+    let targetCountManuallyEdited = false;
     let editingHabit = null;
     let editingJournalId = null;
     let promptIndex = 0;
@@ -709,10 +732,10 @@
     let hasLiveProfileSnapshot = false;
     let hasMigratedPublicIds = false;
     let hasMigratedPrivateIds = false;
-    let legacyExhausted = false;
     let rawMsCount = 0;
     let rawLegacyCount = 0;
     let unsubFeedMs = null;
+    let unsubFeedLegacy = null;
     let unsubMyProfile = null;
     let unsubFriendProfiles = null;
     let unsubPrivateAccount = null;
@@ -754,6 +777,8 @@
         duoInvites: [],
         freezeTokens: 0,
         xp: 0,
+        habitOrderMode: 'time',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
         friendCode: '',
         timezone: getDeviceTimezone()
       };
@@ -1016,11 +1041,8 @@
         String(ph.title || '').trim().toLowerCase() === targetTitle
       );
 
-      const myDone = habit.lastCompleted === todayKey || (Array.isArray(habit.completedDates) && habit.completedDates.includes(todayKey));
-      const partnerDone = Boolean(partnerHabit && (
-        partnerHabit.lastCompleted === todayKey ||
-        (Array.isArray(partnerHabit.completedDates) && partnerHabit.completedDates.includes(todayKey))
-      ));
+      const myDone = isDayFull(habit, todayKey);
+      const partnerDone = Boolean(partnerHabit && isDayFull(partnerHabit, todayKey));
 
       let sharedStreak = 0;
       if (partnerHabit) {
@@ -1151,12 +1173,27 @@
       } catch {}
     }
 
+    function pruneStaleVersionCaches() {
+      try {
+        const prevVer = localStorage.getItem(APP_VERSION_STORAGE_KEY);
+        if (prevVer !== APP_VERSION) {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('sidebyside_user_cache_') && !k.startsWith(USER_CACHE_PREFIX)) {
+              localStorage.removeItem(k);
+            }
+          }
+          localStorage.setItem(APP_VERSION_STORAGE_KEY, APP_VERSION);
+        }
+      } catch {}
+    }
+
     function clearUserSnapshotCache(uid) {
       try {
         if (uid) localStorage.removeItem(USER_CACHE_PREFIX + uid);
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const k = localStorage.key(i);
-          if (k && k.startsWith(USER_CACHE_PREFIX)) localStorage.removeItem(k);
+          if (k && k.startsWith('sidebyside_user_cache_')) localStorage.removeItem(k);
         }
       } catch {}
     }
@@ -1171,7 +1208,7 @@
         privateHabits = normalizeHabitList(raw.privateHabits, true).items;
         journalEntries = Array.isArray(raw.journalEntries) ? raw.journalEntries : [];
         if (Array.isArray(raw.feedPosts) && raw.feedPosts.length) {
-          feedPosts = raw.feedPosts;
+          feedPosts = raw.feedPosts.map((p) => normalizeFeedPost(p, p.id));
         }
         return true;
       } catch {
@@ -1241,32 +1278,151 @@
       return `leg-${(hash >>> 0).toString(36)}-${idx}`;
     }
 
+    function deriveTargetPeriod(frequency) {
+      const f = String(frequency || 'Daily').toLowerCase();
+      if (f.includes('weekly')) return 'weekly';
+      if (f.includes('monthly')) return 'monthly';
+      return 'daily';
+    }
+
+    function inferDefaultTargetCount(h, period) {
+      const explicit = Number(h?.targetCount);
+      if (Number.isFinite(explicit) && explicit >= 1) return Math.min(31, Math.floor(explicit));
+      const times = getHabitReminderTimes(h);
+      if (period === 'daily' && times.length >= 2) return Math.min(31, times.length);
+      if (period === 'weekly' && Array.isArray(h?.weeklyDays) && h.weeklyDays.length >= 2) return Math.min(7, h.weeklyDays.length);
+      return 1;
+    }
+
+    function getDailyRequiredCount(habit) {
+      const period = habit?.targetPeriod || deriveTargetPeriod(habit?.frequency);
+      return period === 'daily' ? Math.max(1, Math.floor(Number(habit?.targetCount) || 1)) : 1;
+    }
+
+    function getFirstReminderMinutes(habit) {
+      const times = getHabitReminderTimes(habit);
+      if (!times.length) return 9999;
+      return Number(times[0].slice(0, 2)) * 60 + Number(times[0].slice(2));
+    }
+
+    function compareHabitsChronologically(a, b) {
+      const diff = getFirstReminderMinutes(a) - getFirstReminderMinutes(b);
+      if (diff !== 0) return diff;
+      return String(a?.title || '').localeCompare(String(b?.title || ''));
+    }
+
+    function normalizeFeedPost(raw, id) {
+      const base = raw && typeof raw === 'object' ? { ...raw } : {};
+      return {
+        ...base,
+        id: id || base.id || generateId(),
+        comments: Array.isArray(base.comments) ? base.comments : []
+      };
+    }
+
+    function normalizeProfileRecord(raw, uid) {
+      const norm = normalizeHabitList(raw?.habits, false);
+      return {
+        ...defaultProfile(),
+        ...(raw || {}),
+        uid,
+        habits: norm.items
+      };
+    }
+
     function normalizeHabitList(list, isPrivate = false) {
       let migrated = false;
       const todayKey = toDateKey();
-      const normalized = (Array.isArray(list) ? list : []).map((raw, idx) => {
+      const rawArr = Array.isArray(list) ? list : [];
+
+      const normalized = rawArr.map((raw, idx) => {
         const h = { ...raw };
         if (!h.id || typeof h.id !== 'string') {
           h.id = h.id ? String(h.id) : stableLegacyHabitId(raw, idx, isPrivate);
           migrated = true;
         }
         h.isPrivate = Boolean(isPrivate);
+
+        const period = deriveTargetPeriod(h.frequency);
+        if (h.targetPeriod !== period) {
+          h.targetPeriod = period;
+          migrated = true;
+        }
+        const targetCount = inferDefaultTargetCount(h, period);
+        if (h.targetCount !== targetCount) {
+          h.targetCount = targetCount;
+          migrated = true;
+        }
+        const dailyReq = period === 'daily' ? targetCount : 1;
+
         const completed = new Set(Array.isArray(h.completedDates) ? h.completedDates.filter(Boolean) : []);
         if (h.lastCompleted && !completed.has(h.lastCompleted)) {
           completed.add(h.lastCompleted);
+          migrated = true;
         }
         const retro = new Set(Array.isArray(h.retroDates) ? h.retroDates.filter(Boolean) : []);
         const missed = new Set(Array.isArray(h.missedDates) ? h.missedDates.filter(Boolean) : []);
+
+        // Backfill completionCounts from all historical completedDates, lastCompleted, and retroDates
+        const counts = {};
+        if (h.completionCounts && typeof h.completionCounts === 'object') {
+          for (const [dk, val] of Object.entries(h.completionCounts)) {
+            const n = Math.max(0, Math.floor(Number(val) || 0));
+            if (dk && n > 0) counts[dk] = n;
+          }
+        } else {
+          migrated = true;
+        }
+
+        for (const dk of completed) {
+          if ((counts[dk] || 0) < dailyReq) {
+            counts[dk] = dailyReq;
+            migrated = true;
+          }
+        }
+        for (const dk of retro) {
+          if (!completed.has(dk) && (counts[dk] || 0) < 1) {
+            counts[dk] = dailyReq;
+            migrated = true;
+          }
+        }
+        for (const [dk, val] of Object.entries(counts)) {
+          if (val >= dailyReq && !completed.has(dk) && !retro.has(dk)) {
+            completed.add(dk);
+            migrated = true;
+          }
+        }
+
+        h.completionCounts = counts;
         h.completedDates = Array.from(completed).sort();
         h.retroDates = Array.from(retro).filter((d) => !completed.has(d)).sort();
-        h.missedDates = Array.from(missed).filter((d) => !completed.has(d) && !retro.has(d)).sort();
+        h.missedDates = Array.from(missed).filter((d) => !completed.has(d) && !retro.has(d) && !(counts[d] > 0)).sort();
 
-        const allDates = [...h.completedDates, ...h.retroDates, ...h.missedDates].sort();
+        const allDates = [...h.completedDates, ...h.retroDates, ...h.missedDates, ...Object.keys(counts)].sort();
         if (!h.createdAtDate) {
           h.createdAtDate = allDates[0] || todayKey;
+          migrated = true;
+        }
+
+        if (typeof h.sortOrder !== 'number' || !Number.isFinite(h.sortOrder)) {
+          h.sortOrder = null;
+          migrated = true;
+        }
+        if ((h.schemaVersion || 0) < CURRENT_SCHEMA_VERSION) {
+          h.schemaVersion = CURRENT_SCHEMA_VERSION;
+          migrated = true;
         }
         return h;
       });
+
+      if (normalized.some((h) => h.sortOrder === null)) {
+        const chrono = [...normalized].sort(compareHabitsChronologically);
+        chrono.forEach((h, i) => {
+          if (h.sortOrder === null) h.sortOrder = i;
+        });
+        migrated = true;
+      }
+
       return { items: normalized, migrated };
     }
 
@@ -1288,6 +1444,11 @@
       return null;
     }
 
+    function isFlexibleMonthlyHabit(habit) {
+      const freq = String(habit?.frequency || 'Daily').toLowerCase();
+      return freq.includes('monthly') && (Number(habit?.targetCount) || 1) > 1;
+    }
+
     function isHabitScheduledOn(habit, date) {
       const dow = date.getDay();
       const freq = String(habit.frequency || 'Daily').toLowerCase();
@@ -1305,6 +1466,7 @@
         return Array.isArray(habit.weeklyDays) && habit.weeklyDays.includes(dow);
       }
       if (freq.includes('monthly')) {
+        if (isFlexibleMonthlyHabit(habit)) return true;
         const targetDay = Number(habit.monthlyDay) || 1;
         const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
         return date.getDate() === Math.min(targetDay, lastDay);
@@ -1368,20 +1530,132 @@
     function getAllMyHabits() {
       const pub = (currentProfile.habits || []).map((h) => ({ ...h, isPrivate: false }));
       const priv = (privateHabits || []).map((h) => ({ ...h, isPrivate: true }));
-      return [...pub, ...priv];
+      const combined = [...pub, ...priv];
+      const mode = currentProfile.habitOrderMode || 'time';
+      if (mode === 'manual') {
+        return combined.sort((a, b) => ((a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)) || compareHabitsChronologically(a, b));
+      }
+      return combined.sort(compareHabitsChronologically);
+    }
+
+    function getDayCount(habit, dateKey) {
+      const mapCount = Math.floor(Number(habit?.completionCounts?.[dateKey]) || 0);
+      if (mapCount > 0) return mapCount;
+      const req = getDailyRequiredCount(habit);
+      if ((habit?.completedDates || []).includes(dateKey) || habit?.lastCompleted === dateKey) return req;
+      if ((habit?.retroDates || []).includes(dateKey)) return req;
+      return 0;
+    }
+
+    function isDayFull(habit, dateKey) {
+      return getDayCount(habit, dateKey) >= getDailyRequiredCount(habit);
+    }
+
+    function getWeekDateKeys(refDate = new Date()) {
+      const start = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - refDate.getDay());
+      const keys = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        keys.push(toDateKey(d));
+      }
+      return keys;
+    }
+
+    function getPeriodProgress(habit, refDate = new Date()) {
+      const period = habit?.targetPeriod || deriveTargetPeriod(habit?.frequency);
+      const target = Math.max(1, Math.floor(Number(habit?.targetCount) || 1));
+      const refKey = toDateKey(refDate);
+
+      if (period === 'weekly') {
+        const keys = getWeekDateKeys(refDate);
+        let done = 0;
+        for (const k of keys) done += getDayCount(habit, k);
+        return { period, done, target, isFull: done >= target };
+      }
+      if (period === 'monthly') {
+        const y = refDate.getFullYear();
+        const m = refDate.getMonth();
+        const dim = new Date(y, m + 1, 0).getDate();
+        let done = 0;
+        for (let d = 1; d <= dim; d++) {
+          const k = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          done += getDayCount(habit, k);
+        }
+        return { period, done, target, isFull: done >= target };
+      }
+      const done = getDayCount(habit, refKey);
+      return { period: 'daily', done, target, isFull: done >= target };
+    }
+
+    function buildRadialRingSvg(done, target, centerText, opts = {}) {
+      const size = opts.size || 36;
+      const r = 15;
+      const circ = 2 * Math.PI * r;
+      const safeTarget = Math.max(1, Number(target) || 1);
+      const pct = Math.min(1, Math.max(0, (Number(done) || 0) / safeTarget));
+      const offset = circ * (1 - pct);
+      const isFull = (Number(done) || 0) >= safeTarget;
+      const isMissed = Boolean(opts.missed);
+      const isMissedAuto = Boolean(opts.missedAuto);
+      const isRetro = Boolean(opts.retro);
+      const isLightDone = Boolean(opts.lightDone);
+
+      let stroke = '#cbd5e1';
+      let fillBg = opts.dim ? '#f8fafc' : '#ffffff';
+      let textColor = opts.dim ? '#94a3b8' : '#1e293b';
+
+      if (isMissed) {
+        stroke = '#e11d48';
+        fillBg = '#f43f5e';
+        textColor = '#ffffff';
+      } else if (isMissedAuto) {
+        stroke = '#fda4af';
+        fillBg = '#fff1f2';
+        textColor = '#be123c';
+      } else if (isFull) {
+        stroke = '#10b981';
+        fillBg = (isRetro || isLightDone) ? '#d1fae5' : '#10b981';
+        textColor = (isRetro || isLightDone) ? '#065f46' : '#ffffff';
+      } else if (done > 0) {
+        stroke = isRetro ? '#10b981' : '#4f46e5';
+        fillBg = isRetro ? '#ecfdf5' : '#eef2ff';
+        textColor = isRetro ? '#065f46' : '#312e81';
+      }
+
+      const showArc = pct > 0 || isMissed || isMissedAuto;
+      const arcOffset = (isMissed || isMissedAuto) ? 0 : offset;
+
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 36 36" class="shrink-0 block">
+          <circle cx="18" cy="18" r="${r}" fill="${fillBg}" stroke="#e2e8f0" stroke-width="2.75"></circle>
+          ${showArc ? `<circle cx="18" cy="18" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.75"
+            stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${arcOffset.toFixed(2)}"
+            stroke-linecap="round" transform="rotate(-90 18 18)"></circle>` : ''}
+          <text x="18" y="18.6" text-anchor="middle" dominant-baseline="central"
+            font-size="${opts.fontSize || 10.5}" font-weight="700" fill="${textColor}">${escapeHtml(centerText)}</text>
+        </svg>
+      `;
     }
 
     function getDayStatus(habit, dateKey, todayKey = toDateKey()) {
       const completed = Array.isArray(habit.completedDates) ? habit.completedDates : [];
       const retro = Array.isArray(habit.retroDates) ? habit.retroDates : [];
       const missed = Array.isArray(habit.missedDates) ? habit.missedDates : [];
+      const dailyReq = getDailyRequiredCount(habit);
+      const count = getDayCount(habit, dateKey);
 
       if (completed.includes(dateKey) || habit.lastCompleted === dateKey) return 'done';
-      if (retro.includes(dateKey)) return 'retro';
+      if (retro.includes(dateKey)) return count >= dailyReq ? 'retro' : 'retro-partial';
+      if (count > 0 && count < dailyReq) return 'partial';
       if (missed.includes(dateKey)) return 'missed';
 
       const startKey = habit.createdAtDate || todayKey;
-      if (dateKey < todayKey && dateKey >= startKey && isHabitScheduledOn(habit, parseDateKey(dateKey))) {
+      if (
+        dateKey < todayKey &&
+        dateKey >= startKey &&
+        !isFlexibleMonthlyHabit(habit) &&
+        isHabitScheduledOn(habit, parseDateKey(dateKey))
+      ) {
         return 'missed-auto';
       }
       return 'neutral';
@@ -1390,15 +1664,16 @@
     function getMonthCounts(habit, year, month) {
       const todayKey = toDateKey();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
-      let done = 0, retro = 0, missed = 0;
+      let done = 0, retro = 0, missed = 0, partial = 0;
       for (let d = 1; d <= daysInMonth; d++) {
         const dk = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const st = getDayStatus(habit, dk, todayKey);
         if (st === 'done') done++;
         else if (st === 'retro') retro++;
+        else if (st === 'partial' || st === 'retro-partial') partial++;
         else if (st === 'missed' || st === 'missed-auto') missed++;
       }
-      return { done, retro, missed };
+      return { done, retro, missed, partial };
     }
 
     function requireVerifiedForSocial() {
@@ -1428,6 +1703,8 @@
           habits: currentProfile.habits || [],
           xp: currentProfile.xp || 0,
           freezeTokens: currentProfile.freezeTokens || 0,
+          habitOrderMode: currentProfile.habitOrderMode || 'time',
+          schemaVersion: CURRENT_SCHEMA_VERSION,
           timezone: currentProfile.timezone || getDeviceTimezone()
         };
         await setDoc(doc(db, 'profiles', currentUser.uid), payload, { merge: true });
@@ -1637,11 +1914,14 @@
       }
     }
 
-    // Core Habit Actions
+    // Core Habit Actions (Design B fractional counts + strict partial-day-does-not-count rule)
     function undoTodayCompletion(habit, todayKey) {
       habit.lastCompleted = habit.previousCompleted || null;
       habit.streak = habit.previousStreak || 0;
       habit.completedDates = (habit.completedDates || []).filter((d) => d !== todayKey);
+      if (habit.completionCounts && todayKey in habit.completionCounts) {
+        delete habit.completionCounts[todayKey];
+      }
 
       if (habit.xpAwardedDate === todayKey && habit.lastXpAwarded > 0) {
         currentProfile.xp = Math.max(0, (currentProfile.xp || 0) - habit.lastXpAwarded);
@@ -1658,63 +1938,101 @@
       }
     }
 
-    async function toggleHabit(habitId, isPrivate) {
+    async function toggleHabit(habitId, isPrivate, delta = 1) {
       const found = findMyHabit(habitId, isPrivate);
       if (!found) return;
       const { habit } = found;
       const now = new Date();
       const todayKey = toDateKey(now);
       const scheduledToday = isHabitScheduledOn(habit, now);
-      const alreadyBonusToday = !scheduledToday && Array.isArray(habit.completedDates) && habit.completedDates.includes(todayKey) && habit.lastCompleted !== todayKey;
+      const dailyReq = getDailyRequiredCount(habit);
 
-      if (habit.lastCompleted === todayKey) {
-        undoTodayCompletion(habit, todayKey);
-      } else if (alreadyBonusToday) {
-        habit.completedDates = (habit.completedDates || []).filter((d) => d !== todayKey);
-        showToast('Removed off-schedule bonus check-in.');
-      } else if (!scheduledToday) {
-        habit.completedDates = [...new Set([...(habit.completedDates || []), todayKey])].sort();
-        habit.missedDates = (habit.missedDates || []).filter((d) => d !== todayKey);
-        showToast('Logged as bonus off-schedule day (calendar updated, streak unchanged).');
+      habit.completionCounts = habit.completionCounts && typeof habit.completionCounts === 'object'
+        ? { ...habit.completionCounts }
+        : {};
+
+      const prevCount = getDayCount(habit, todayKey);
+      let nextCount;
+      if (delta < 0) {
+        nextCount = Math.max(0, prevCount - 1);
+      } else if (prevCount >= dailyReq) {
+        // Tapping a completed ring cycles cleanly back to 0 (undo)
+        nextCount = 0;
       } else {
-        habit.previousCompleted = habit.lastCompleted || null;
-        habit.previousStreak = habit.streak || 0;
+        nextCount = Math.min(dailyReq, prevCount + 1);
+      }
 
-        let baseStreak = getEffectiveHabitStreak(habit);
-        habit.usedFreezeToday = false;
+      const wasFull = prevCount >= dailyReq;
+      const nowFull = nextCount >= dailyReq;
 
-        if (baseStreak === 0 && isEligibleForFreeze(habit) && (currentProfile.freezeTokens || 0) > 0) {
-          currentProfile.freezeTokens -= 1;
-          baseStreak = habit.streak;
-          habit.usedFreezeToday = true;
-          showToast('❄️ Freeze Token saved your streak!');
+      if (wasFull && !nowFull) {
+        if (habit.lastCompleted === todayKey) {
+          undoTodayCompletion(habit, todayKey);
+        } else {
+          habit.completedDates = (habit.completedDates || []).filter((d) => d !== todayKey);
+          if (nextCount === 0) showToast('Removed off-schedule bonus check-in.');
         }
-
-        habit.streak = baseStreak + 1;
-        habit.lastCompleted = todayKey;
-        habit.completedDates = [...new Set([...(habit.completedDates || []), todayKey])].sort();
+        if (nextCount > 0) {
+          habit.completionCounts[todayKey] = nextCount;
+          showToast(`Updated progress (${nextCount}/${dailyReq}). Full count keeps your streak active.`);
+        } else {
+          delete habit.completionCounts[todayKey];
+        }
+      } else if (!wasFull && nowFull) {
+        habit.completionCounts[todayKey] = nextCount;
         habit.missedDates = (habit.missedDates || []).filter((d) => d !== todayKey);
         habit.retroDates = (habit.retroDates || []).filter((d) => d !== todayKey);
 
-        if (habit.xpAwardedDate !== todayKey) {
-          const tier = getMultiplierTier(habit.streak);
-          const earnedXp = Math.round(10 * tier.mult);
-          currentProfile.xp = (currentProfile.xp || 0) + earnedXp;
-          habit.lastXpAwarded = earnedXp;
-          habit.xpAwardedDate = todayKey;
-        }
+        if (!scheduledToday) {
+          habit.completedDates = [...new Set([...(habit.completedDates || []), todayKey])].sort();
+          showToast('Logged as bonus off-schedule day (calendar updated, streak unchanged).');
+        } else {
+          habit.previousCompleted = habit.lastCompleted || null;
+          habit.previousStreak = habit.streak || 0;
 
-        habit.earnedFreezeToday = false;
-        if (habit.streak > 0 && habit.streak % 7 === 0 && (currentProfile.freezeTokens || 0) < 2) {
-          currentProfile.freezeTokens = (currentProfile.freezeTokens || 0) + 1;
-          habit.earnedFreezeToday = true;
-          showToast('🎉 Earned a Streak Freeze Token!');
-        }
+          let baseStreak = getEffectiveHabitStreak(habit);
+          habit.usedFreezeToday = false;
 
-        const hitBadge = BADGE_TIERS.find((b) => b.min === habit.streak);
-        if (hitBadge) {
-          launchConfetti();
-          showToast(`${hitBadge.icon} Milestone unlocked: ${hitBadge.label}!`);
+          if (baseStreak === 0 && isEligibleForFreeze(habit) && (currentProfile.freezeTokens || 0) > 0) {
+            currentProfile.freezeTokens -= 1;
+            baseStreak = habit.streak;
+            habit.usedFreezeToday = true;
+            showToast('❄️ Freeze Token saved your streak!');
+          }
+
+          habit.streak = baseStreak + 1;
+          habit.lastCompleted = todayKey;
+          habit.completedDates = [...new Set([...(habit.completedDates || []), todayKey])].sort();
+
+          if (habit.xpAwardedDate !== todayKey) {
+            const tier = getMultiplierTier(habit.streak);
+            const earnedXp = Math.round(10 * tier.mult);
+            currentProfile.xp = (currentProfile.xp || 0) + earnedXp;
+            habit.lastXpAwarded = earnedXp;
+            habit.xpAwardedDate = todayKey;
+          }
+
+          habit.earnedFreezeToday = false;
+          if (habit.streak > 0 && habit.streak % 7 === 0 && (currentProfile.freezeTokens || 0) < 2) {
+            currentProfile.freezeTokens = (currentProfile.freezeTokens || 0) + 1;
+            habit.earnedFreezeToday = true;
+            showToast('🎉 Earned a Streak Freeze Token!');
+          }
+
+          const hitBadge = BADGE_TIERS.find((b) => b.min === habit.streak);
+          if (hitBadge) {
+            launchConfetti();
+            showToast(`${hitBadge.icon} Milestone unlocked: ${hitBadge.label}!`);
+          }
+        }
+      } else {
+        if (nextCount > 0) {
+          habit.completionCounts[todayKey] = nextCount;
+          habit.missedDates = (habit.missedDates || []).filter((d) => d !== todayKey);
+          showToast(`Progress saved (${nextCount}/${dailyReq}). Full count keeps your streak active.`);
+        } else {
+          delete habit.completionCounts[todayKey];
+          showToast('Cleared partial progress for today.');
         }
       }
 
@@ -1736,6 +2054,11 @@
 
       if (habit.lastCompleted === todayKey) {
         undoTodayCompletion(habit, todayKey);
+      } else {
+        habit.completedDates = (habit.completedDates || []).filter((d) => d !== todayKey);
+      }
+      if (habit.completionCounts && todayKey in habit.completionCounts) {
+        delete habit.completionCounts[todayKey];
       }
 
       const missed = new Set(habit.missedDates || []);
@@ -1774,14 +2097,46 @@
         return;
       }
 
+      const dailyReq = getDailyRequiredCount(habit);
+      habit.completionCounts = habit.completionCounts && typeof habit.completionCounts === 'object'
+        ? { ...habit.completionCounts }
+        : {};
       const retro = new Set(habit.retroDates || []);
       const missed = new Set(habit.missedDates || []);
+      const curCount = getDayCount(habit, dateKey);
 
-      if (action === 'retro') {
-        if (retro.has(dateKey)) {
+      if (action === 'retro-inc') {
+        const nextCount = curCount >= dailyReq ? 0 : curCount + 1;
+        if (nextCount === 0) {
+          delete habit.completionCounts[dateKey];
           retro.delete(dateKey);
           showToast('Retro check-in removed.');
         } else {
+          habit.completionCounts[dateKey] = nextCount;
+          retro.add(dateKey);
+          missed.delete(dateKey);
+          showToast(nextCount >= dailyReq
+            ? 'Retro check-in saved (no streak, XP, or badge added).'
+            : `Retro progress saved (${nextCount}/${dailyReq}, no streak/XP added).`);
+        }
+      } else if (action === 'retro-dec') {
+        const nextCount = Math.max(0, curCount - 1);
+        if (nextCount === 0) {
+          delete habit.completionCounts[dateKey];
+          retro.delete(dateKey);
+          showToast('Retro check-in cleared.');
+        } else {
+          habit.completionCounts[dateKey] = nextCount;
+          retro.add(dateKey);
+          showToast(`Retro progress updated (${nextCount}/${dailyReq}).`);
+        }
+      } else if (action === 'retro') {
+        if (retro.has(dateKey) && curCount >= dailyReq) {
+          retro.delete(dateKey);
+          delete habit.completionCounts[dateKey];
+          showToast('Retro check-in removed.');
+        } else {
+          habit.completionCounts[dateKey] = dailyReq;
           retro.add(dateKey);
           missed.delete(dateKey);
           showToast('Retro check-in saved (no streak, XP, or badge added).');
@@ -1793,11 +2148,13 @@
         } else {
           missed.add(dateKey);
           retro.delete(dateKey);
+          delete habit.completionCounts[dateKey];
           showToast('Day marked as missed.');
         }
       } else if (action === 'clear') {
         retro.delete(dateKey);
         missed.delete(dateKey);
+        delete habit.completionCounts[dateKey];
         showToast('Cleared day status.');
       }
 
@@ -1809,7 +2166,57 @@
       else await persistPublicProfile({ habits: currentProfile.habits || [] });
     }
 
-    // Monthly Calendar Renderer
+    // Goal-Adaptive Design B Calendar Renderer (Radial SVG Rings for Daily, Weekly & Monthly goals)
+    function buildCalendarDayButton(habit, d, dk, todayKey, selectedDate, contextName, period) {
+      const status = getDayStatus(habit, dk, todayKey);
+      const dailyReq = getDailyRequiredCount(habit);
+      const count = getDayCount(habit, dk);
+      const isToday = dk === todayKey;
+      const isFuture = dk > todayKey;
+      const isSelected = dk === selectedDate;
+      const scheduled = isHabitScheduledOn(habit, parseDateKey(dk));
+      const isRetro = status === 'retro' || status === 'retro-partial';
+
+      const ringClass = isSelected
+        ? 'ring-2 ring-slate-900 rounded-xl bg-slate-100/80'
+        : (isToday ? 'ring-2 ring-indigo-500 rounded-xl bg-indigo-50/40' : 'rounded-xl');
+
+      const ringSvg = buildRadialRingSvg(
+        count,
+        dailyReq,
+        String(d),
+        {
+          size: 34,
+          fontSize: 10.5,
+          missed: status === 'missed',
+          missedAuto: status === 'missed-auto',
+          retro: isRetro,
+          lightDone: period === 'monthly',
+          dim: !scheduled && count === 0 && status === 'neutral'
+        }
+      );
+
+      let subLabel = '&nbsp;';
+      if (status === 'done') subLabel = dailyReq > 1 ? `${count}/${dailyReq}` : '✓';
+      else if (status === 'retro') subLabel = '✓↺';
+      else if (status === 'partial' || status === 'retro-partial') subLabel = `${count}/${dailyReq}`;
+      else if (status === 'missed' || status === 'missed-auto') subLabel = '✕';
+
+      const subColor = status === 'done' || status === 'retro'
+        ? 'text-emerald-700'
+        : (status === 'partial' || status === 'retro-partial'
+          ? 'text-indigo-700'
+          : (status === 'missed' || status === 'missed-auto' ? 'text-rose-600' : 'text-slate-300'));
+
+      return `
+        <button type="button" data-cal-ctx="${contextName}" data-cal-date="${dk}" ${isFuture ? 'disabled' : ''}
+          class="py-0.5 flex flex-col items-center justify-center transition ${ringClass} ${isFuture ? 'opacity-40 cursor-default' : 'cursor-pointer hover:bg-slate-100'}">
+          ${ringSvg}
+          <span class="text-[9px] leading-tight font-bold ${subColor}">${subLabel}</span>
+        </button>
+      `;
+    }
+
     function buildCalendarMarkup(habit, year, month, selectedDate, contextName) {
       if (!habit) {
         return '<p class="text-xs text-slate-400 text-center py-4">Add a habit to see its monthly check-in calendar.</p>';
@@ -1821,58 +2228,115 @@
       const monthLabel = firstDay.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
       const counts = getMonthCounts(habit, year, month);
       const streak = getEffectiveHabitStreak(habit);
+      const period = habit.targetPeriod || deriveTargetPeriod(habit.frequency);
+      const targetCount = Math.max(1, Math.floor(Number(habit.targetCount) || 1));
+      const dailyReq = getDailyRequiredCount(habit);
 
-      const cells = [];
-      for (let i = 0; i < startWeekday; i++) {
-        cells.push('<div class="aspect-square"></div>');
-      }
+      // Build grid markup adapted to Daily, Weekly, or Monthly goal
+      let gridHtml = '';
+      let monthlyHeaderRing = '';
 
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dk = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const status = getDayStatus(habit, dk, todayKey);
-        const isToday = dk === todayKey;
-        const isFuture = dk > todayKey;
-        const isSelected = dk === selectedDate;
-
-        let tileClass = 'bg-slate-100 text-slate-400';
-        let symbol = '';
-        if (status === 'done') {
-          tileClass = 'bg-emerald-500 text-white';
-          symbol = '✓';
-        } else if (status === 'retro') {
-          tileClass = 'bg-emerald-100 border-2 border-emerald-500 text-emerald-900';
-          symbol = '✓↺';
-        } else if (status === 'missed') {
-          tileClass = 'bg-rose-500 text-white';
-          symbol = '✕';
-        } else if (status === 'missed-auto') {
-          tileClass = 'bg-rose-100 border border-rose-300 text-rose-700';
-          symbol = '✕';
+      if (period === 'weekly') {
+        const weekRows = [];
+        let dayCursor = 1 - startWeekday;
+        while (dayCursor <= daysInMonth) {
+          const rowCells = [];
+          let weekDone = 0;
+          for (let col = 0; col < 7; col++) {
+            const cur = new Date(year, month, dayCursor + col);
+            const curKey = toDateKey(cur);
+            weekDone += getDayCount(habit, curKey);
+            if (cur.getMonth() === month) {
+              rowCells.push(buildCalendarDayButton(habit, cur.getDate(), curKey, todayKey, selectedDate, contextName, period));
+            } else {
+              rowCells.push('<div class="py-0.5"></div>');
+            }
+          }
+          const weekRing = buildRadialRingSvg(
+            weekDone,
+            targetCount,
+            weekDone >= targetCount ? '✓' : `${weekDone}/${targetCount}`,
+            { size: 32, fontSize: weekDone >= targetCount ? 12 : 8.5 }
+          );
+          weekRows.push(`
+            <div class="grid grid-cols-8 gap-1 items-center p-1 rounded-xl bg-slate-50/70 border border-slate-100">
+              ${rowCells.join('')}
+              <div class="flex flex-col items-center justify-center pl-1 border-l border-slate-200/80" title="Weekly goal: ${weekDone}/${targetCount}">
+                ${weekRing}
+                <span class="text-[9px] font-bold ${weekDone >= targetCount ? 'text-emerald-700' : 'text-slate-500'}">${weekDone}/${targetCount}</span>
+              </div>
+            </div>
+          `);
+          dayCursor += 7;
+        }
+        gridHtml = `
+          <div class="grid grid-cols-8 gap-1 text-center text-[10px] font-bold text-slate-400 px-1">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div class="text-indigo-500">Wk</div>
+          </div>
+          <div class="space-y-1.5">${weekRows.join('')}</div>
+        `;
+      } else {
+        if (period === 'monthly') {
+          let monthTotal = 0;
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dk = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            monthTotal += getDayCount(habit, dk);
+          }
+          const bigRing = buildRadialRingSvg(
+            monthTotal,
+            targetCount,
+            monthTotal >= targetCount ? '✓' : `${monthTotal}/${targetCount}`,
+            { size: 48, fontSize: monthTotal >= targetCount ? 14 : 9 }
+          );
+          monthlyHeaderRing = `
+            <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center gap-2.5">
+                ${bigRing}
+                <div>
+                  <div class="text-xs font-bold text-slate-800">Monthly Goal Progress</div>
+                  <div class="text-[11px] text-slate-500">${monthTotal} of ${targetCount} completed in ${escapeHtml(monthLabel)}</div>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${monthTotal >= targetCount ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-50 text-indigo-700'}">
+                ${Math.min(100, Math.round((monthTotal / targetCount) * 100))}%
+              </span>
+            </div>
+          `;
         }
 
-        const ringClass = isSelected
-          ? 'ring-2 ring-slate-900 ring-offset-1'
-          : (isToday ? 'ring-2 ring-indigo-500 ring-offset-1' : '');
-
-        cells.push(`
-          <button type="button" data-cal-ctx="${contextName}" data-cal-date="${dk}" ${isFuture ? 'disabled' : ''}
-            class="aspect-square rounded-lg flex flex-col items-center justify-center text-[11px] leading-none font-semibold transition ${tileClass} ${ringClass} ${isFuture ? 'opacity-45 cursor-default' : 'cursor-pointer hover:opacity-90'}">
-            <span>${d}</span>
-            <span class="text-[10px] mt-0.5">${symbol}</span>
-          </button>
-        `);
+        const cells = [];
+        for (let i = 0; i < startWeekday; i++) {
+          cells.push('<div class="py-0.5"></div>');
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dk = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          cells.push(buildCalendarDayButton(habit, d, dk, todayKey, selectedDate, contextName, period));
+        }
+        gridHtml = `
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
+        `;
       }
 
-      let actionHtml = '<p class="text-[11px] text-slate-400 text-center">Tap any past square to retro check in (no streak/badge) or mark missed.</p>';
+      let actionHtml = '<p class="text-[11px] text-slate-400 text-center">Tap any date ring to log progress, retro check in (no streak/badge), or mark missed.</p>';
       if (selectedDate) {
         const selStatus = getDayStatus(habit, selectedDate, todayKey);
+        const selCount = getDayCount(habit, selectedDate);
         const prettyDate = parseDateKey(selectedDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
         if (selectedDate === todayKey) {
           actionHtml = `
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-semibold">Today (${escapeHtml(prettyDate)})</span>
+              <div>
+                <div class="font-semibold">Today (${escapeHtml(prettyDate)})</div>
+                <div class="text-[11px] text-slate-500">Count: ${selCount}/${dailyReq}${dailyReq > 1 && selCount < dailyReq ? ' (partial does not count for streak)' : ''}</div>
+              </div>
               <div class="flex gap-1.5">
-                <button type="button" data-cal-today-toggle="${escapeHtml(habit.id)}" data-cal-today-priv="${habit.isPrivate ? '1' : '0'}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">${selStatus === 'done' ? 'Undo Done' : '✓ Check'}</button>
+                ${dailyReq > 1 && selCount > 0 ? `<button type="button" data-cal-today-dec="${escapeHtml(habit.id)}" data-cal-today-priv="${habit.isPrivate ? '1' : '0'}" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-semibold cursor-pointer">-1</button>` : ''}
+                <button type="button" data-cal-today-toggle="${escapeHtml(habit.id)}" data-cal-today-priv="${habit.isPrivate ? '1' : '0'}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
+                  ${selCount >= dailyReq ? 'Undo Done' : (dailyReq > 1 ? `+1 (${selCount}/${dailyReq})` : '✓ Check')}
+                </button>
                 <button type="button" data-cal-today-miss="${escapeHtml(habit.id)}" data-cal-today-priv="${habit.isPrivate ? '1' : '0'}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-semibold cursor-pointer">${selStatus === 'missed' ? 'Clear ✕' : '✕ Missed'}</button>
               </div>
             </div>
@@ -1880,18 +2344,22 @@
         } else if (selStatus === 'done') {
           actionHtml = `
             <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-              <strong>${escapeHtml(prettyDate)}:</strong> Checked in on time ✓
+              <strong>${escapeHtml(prettyDate)}:</strong> Checked in on time ✓ (${selCount}/${dailyReq})
             </div>
           `;
         } else {
           actionHtml = `
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-semibold">${escapeHtml(prettyDate)}</span>
+                <div>
+                  <span class="font-semibold">${escapeHtml(prettyDate)}</span>
+                  ${dailyReq > 1 ? `<span class="ml-1 text-[11px] text-slate-500">(${selCount}/${dailyReq})</span>` : ''}
+                </div>
                 <div class="flex gap-1.5">
-                  <button type="button" data-retro-action="retro" data-retro-habit="${escapeHtml(habit.id)}" data-retro-date="${selectedDate}"
+                  ${dailyReq > 1 && selCount > 0 ? `<button type="button" data-retro-action="retro-dec" data-retro-habit="${escapeHtml(habit.id)}" data-retro-date="${selectedDate}" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold cursor-pointer">-1</button>` : ''}
+                  <button type="button" data-retro-action="${dailyReq > 1 ? 'retro-inc' : 'retro'}" data-retro-habit="${escapeHtml(habit.id)}" data-retro-date="${selectedDate}"
                     class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
-                    ${selStatus === 'retro' ? 'Undo Retro' : '✓ Retro Check-in'}
+                    ${selCount >= dailyReq ? 'Undo Retro' : (dailyReq > 1 ? `+1 Retro` : '✓ Retro Check-in')}
                   </button>
                   <button type="button" data-retro-action="missed" data-retro-habit="${escapeHtml(habit.id)}" data-retro-date="${selectedDate}"
                     class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-semibold cursor-pointer">
@@ -1905,15 +2373,20 @@
         }
       }
 
+      const periodBadge = period === 'weekly'
+        ? `Weekly ${targetCount}x`
+        : (period === 'monthly' ? `Monthly ${targetCount}x` : (dailyReq > 1 ? `Daily ${dailyReq}x` : 'Daily'));
+
       return `
         <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <button type="button" data-cal-nav="-1" data-cal-ctx="${contextName}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">‹ Prev</button>
             <div class="text-center">
-              <div class="font-bold text-sm">${escapeHtml(monthLabel)}</div>
+              <div class="font-bold text-sm">${escapeHtml(monthLabel)} <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${periodBadge}</span></div>
               <div class="text-[11px] text-slate-500">
                 <span class="text-emerald-700 font-semibold">✓ ${counts.done}</span> ·
-                <span class="text-emerald-600 font-semibold">✓↺ ${counts.retro} retro</span> ·
+                ${counts.partial ? `<span class="text-indigo-700 font-semibold">◔ ${counts.partial}</span> · ` : ''}
+                <span class="text-emerald-600 font-semibold">✓↺ ${counts.retro}</span> ·
                 <span class="text-rose-600 font-semibold">✕ ${counts.missed}</span> ·
                 <span>🔥 ${streak}d</span>
               </div>
@@ -1921,16 +2394,14 @@
             <button type="button" data-cal-nav="1" data-cal-ctx="${contextName}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Next ›</button>
           </div>
 
-          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
-          </div>
-
-          <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
+          ${monthlyHeaderRing}
+          ${gridHtml}
 
           <div class="flex flex-wrap items-center justify-center gap-3 text-[10px] text-slate-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Checked ✓</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-500 inline-block"></span> Retro ✓↺</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> Missed ✕</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Full ✓</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-indigo-100 border-2 border-indigo-600 inline-block"></span> Partial</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-100 border border-emerald-500 inline-block"></span> Retro ✓↺</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Missed ✕</span>
           </div>
 
           ${actionHtml}
@@ -1981,6 +2452,18 @@
       renderModalCalendar();
     }
 
+    function syncSortButtonsUI() {
+      const isTime = (currentProfile.habitOrderMode || 'time') === 'time';
+      ['btn-sort-time-today', 'btn-sort-time-manage'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.textContent = isTime ? 'Sorted: Time' : 'Sort by Time';
+        btn.classList.toggle('bg-indigo-50', isTime);
+        btn.classList.toggle('text-indigo-700', isTime);
+        btn.classList.toggle('border-indigo-200', isTime);
+      });
+    }
+
     // Rendering Views
     function renderTodayHabits() {
       const container = document.getElementById('today-habits-list');
@@ -1994,23 +2477,27 @@
       const todayKey = toDateKey(now);
       lastRenderedDateKey = todayKey;
       const habits = getAllMyHabits();
+      const isManualMode = (currentProfile.habitOrderMode || 'time') === 'manual';
 
+      syncSortButtonsUI();
       document.getElementById('today-date-label').textContent = now.toLocaleDateString(undefined, {
         weekday: 'long', month: 'short', day: 'numeric'
       });
       document.getElementById('xp-pill').textContent = `${currentProfile.xp || 0} XP`;
       document.getElementById('freeze-pill').textContent = `❄️ ${currentProfile.freezeTokens || 0}`;
 
-      const isDoneToday = (h) => h.lastCompleted === todayKey || (Array.isArray(h.completedDates) && h.completedDates.includes(todayKey));
+      const isDoneToday = (h) => isDayFull(h, todayKey);
       const isHandledToday = (h) => isDoneToday(h) || (h.missedDates || []).includes(todayKey);
 
-      const sorted = [...habits].sort((a, b) => {
-        const aSched = isHabitScheduledOn(a, now) ? 0 : 1;
-        const bSched = isHabitScheduledOn(b, now) ? 0 : 1;
-        const aDone = isHandledToday(a) ? 1 : 0;
-        const bDone = isHandledToday(b) ? 1 : 0;
-        return (aDone - bDone) || (aSched - bSched);
-      });
+      const sorted = isManualMode
+        ? [...habits]
+        : [...habits].sort((a, b) => {
+            const aDone = isHandledToday(a) ? 1 : 0;
+            const bDone = isHandledToday(b) ? 1 : 0;
+            const aSched = isHabitScheduledOn(a, now) ? 0 : 1;
+            const bSched = isHabitScheduledOn(b, now) ? 0 : 1;
+            return (aDone - bDone) || (aSched - bSched) || compareHabitsChronologically(a, b);
+          });
 
       const finishedCount = sorted.filter(isHandledToday).length;
       hideBtn.textContent = hideDoneHabits ? `Show Done (${finishedCount})` : 'Hide Done';
@@ -2034,15 +2521,23 @@
       } else {
         container.innerHTML = visible.map((h) => {
           const schedToday = isHabitScheduledOn(h, now);
+          const todayCount = getDayCount(h, todayKey);
+          const dailyReq = getDailyRequiredCount(h);
           const done = isDoneToday(h);
           const missed = !done && (h.missedDates || []).includes(todayKey);
           const streak = getEffectiveHabitStreak(h);
           const mult = getMultiplierTier(streak).label;
           const mCounts = getMonthCounts(h, now.getFullYear(), now.getMonth());
           const duo = getDuoStatus(h, todayKey);
+          const prog = getPeriodProgress(h, now);
+          const times = getHabitReminderTimes(h);
           const rowTone = done
             ? 'bg-emerald-50 border-emerald-200'
-            : (missed ? 'bg-rose-50 border-rose-200' : (schedToday ? 'bg-slate-50 border-slate-200/70' : 'bg-slate-50/50 border-dashed border-slate-200'));
+            : (missed
+              ? 'bg-rose-50 border-rose-200'
+              : (todayCount > 0
+                ? 'bg-indigo-50/50 border-indigo-200'
+                : (schedToday ? 'bg-slate-50 border-slate-200/70' : 'bg-slate-50/50 border-dashed border-slate-200')));
 
           let duoBadge = '';
           if (duo) {
@@ -2055,8 +2550,23 @@
             }
           }
 
+          let ringLabel = prog.isFull ? '✓' : (prog.target > 1 ? `${prog.done}/${prog.target}` : (schedToday ? '+' : '★'));
+          if (prog.period !== 'daily' && done && !prog.isFull) {
+            ringLabel = `${prog.done}/${prog.target}`;
+          }
+          const ringSvg = buildRadialRingSvg(prog.done, prog.target, ringLabel, {
+            size: 36,
+            fontSize: ringLabel.length >= 4 ? 8.5 : (ringLabel === '✓' ? 13 : 10.5),
+            missed
+          });
+          const periodHint = prog.period === 'weekly'
+            ? `Wk ${prog.done}/${prog.target}`
+            : (prog.period === 'monthly' ? `Mo ${prog.done}/${prog.target}` : (dailyReq > 1 ? `${todayCount}/${dailyReq} today` : ''));
+
           return `
-            <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border ${rowTone}">
+            <div data-habit-row-id="${escapeHtml(h.id)}" class="flex items-center justify-between gap-1.5 px-2 py-2 rounded-xl border ${rowTone}">
+              <button type="button" data-drag-handle="1" title="Drag to reorder" aria-label="Drag to reorder"
+                class="drag-handle px-1 py-1 text-slate-400 hover:text-slate-700 text-sm leading-none shrink-0">⋮⋮</button>
               <div class="min-w-0 flex-1">
                 <div class="font-semibold text-sm truncate">
                   ${escapeHtml(h.title)}
@@ -2065,20 +2575,22 @@
                   ${duoBadge}
                 </div>
                 <div class="text-[11px] text-slate-500 truncate">
-                  🔥 ${streak}d (${mult}) • 📅 <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>${h.goal ? ' • ' + escapeHtml(h.goal) : ''}
+                  ${times.length ? `⏰ ${escapeHtml(times[0])} • ` : ''}🔥 ${streak}d (${mult})${periodHint ? ' • ' + escapeHtml(periodHint) : ''} • 📅 <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>${h.goal ? ' • ' + escapeHtml(h.goal) : ''}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                ${duo && duo.myDone && !duo.partnerDone && currentUser ? `<button type="button" data-nudge-uid="${escapeHtml(duo.partnerUid)}" title="Nudge Duo partner" class="px-2 py-1.5 rounded-lg text-xs border border-indigo-200 bg-indigo-50 cursor-pointer touch-manipulation">👋</button>` : ''}
-                <button type="button" data-cal-open="${escapeHtml(h.id)}" title="Monthly Calendar & Retro Check-in"
-                  class="px-2 py-1.5 rounded-lg text-xs border border-slate-200 bg-white cursor-pointer touch-manipulation">📅</button>
+                ${duo && duo.myDone && !duo.partnerDone && currentUser ? `<button type="button" data-nudge-uid="${escapeHtml(duo.partnerUid)}" title="Nudge Duo partner" class="px-1.5 py-1.5 rounded-lg text-xs border border-indigo-200 bg-indigo-50 cursor-pointer touch-manipulation">👋</button>` : ''}
+                <button type="button" data-cal-open="${escapeHtml(h.id)}" title="Habit Calendar & Retro Check-in"
+                  class="px-1.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white cursor-pointer touch-manipulation">📅</button>
                 <button type="button" data-timer-id="${escapeHtml(h.id)}" data-timer-priv="${h.isPrivate ? '1' : '0'}" title="Focus Timer"
-                  class="px-2 py-1.5 rounded-lg text-xs border border-slate-200 bg-white cursor-pointer touch-manipulation">⏱</button>
+                  class="px-1.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white cursor-pointer touch-manipulation">⏱</button>
                 <button type="button" data-miss-id="${escapeHtml(h.id)}" data-miss-priv="${h.isPrivate ? '1' : '0'}" title="Mark Missed"
-                  class="px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer touch-manipulation ${missed ? 'bg-rose-600 text-white' : 'bg-white border border-rose-200 text-rose-600'}">✕</button>
+                  class="px-1.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer touch-manipulation ${missed ? 'bg-rose-600 text-white' : 'bg-white border border-rose-200 text-rose-600'}">✕</button>
+                ${dailyReq > 1 && todayCount > 0 ? `<button type="button" data-dec-id="${escapeHtml(h.id)}" data-dec-priv="${h.isPrivate ? '1' : '0'}" title="Subtract 1" class="px-1.5 py-1 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 cursor-pointer touch-manipulation">−</button>` : ''}
                 <button type="button" data-toggle-id="${escapeHtml(h.id)}" data-toggle-priv="${h.isPrivate ? '1' : '0'}"
-                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer touch-manipulation ${done ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200'}">
-                  ${done ? '✓' : (schedToday ? 'Check' : 'Bonus')}
+                  title="${done ? 'Completed today (tap to undo)' : (dailyReq > 1 ? `Tap to log (${todayCount}/${dailyReq})` : (schedToday ? 'Tap to check in' : 'Tap to log bonus check-in'))}"
+                  class="p-0.5 rounded-full cursor-pointer touch-manipulation hover:scale-105 transition ${done && prog.period !== 'daily' && !prog.isFull ? 'ring-2 ring-emerald-500' : ''}">
+                  ${ringSvg}
                 </button>
               </div>
             </div>
@@ -2137,7 +2649,7 @@
         const prof = allProfiles.get(uid);
         const name = getProfileName(prof);
         const pubHabits = Array.isArray(prof?.habits) ? prof.habits : [];
-        const checkedToday = pubHabits.some((h) => h.lastCompleted === todayKey) ||
+        const checkedToday = pubHabits.some((h) => isDayFull(h, todayKey)) ||
           feedPosts.some((p) => getPostUid(p) === uid && toDateKey(new Date(getPostTimeMs(p))) === todayKey);
         const bestStreak = Math.max(0, ...pubHabits.map(getEffectiveHabitStreak));
         const nudged = Date.now() - (nudgeCooldowns.get(uid) || 0) < 3600000;
@@ -2213,8 +2725,11 @@
       const cheerCounts = new Map();
       for (const p of weeklyCirclePosts) {
         const pUid = getPostUid(p);
-        for (const rUid of (p.reactedBy || [])) {
-          cheerCounts.set(rUid, (cheerCounts.get(rUid) || 0) + 1);
+        const rState = getPostReactionState(p, myUid);
+        for (const rUid of Object.keys(rState.userMap)) {
+          if (rUid && rUid !== pUid) {
+            cheerCounts.set(rUid, (cheerCounts.get(rUid) || 0) + 1);
+          }
         }
         for (const c of (p.comments || [])) {
           if (c.uid && c.uid !== pUid) {
@@ -2261,14 +2776,20 @@
         return;
       }
 
+      syncSortButtonsUI();
       box.innerHTML = habits.map((h) => {
         const mCounts = getMonthCounts(h, now.getFullYear(), now.getMonth());
+        const tCount = Math.max(1, Math.floor(Number(h.targetCount) || 1));
+        const tPer = h.targetPeriod || deriveTargetPeriod(h.frequency);
+        const targetLabel = tCount > 1 ? ` • ${tCount}x/${tPer === 'weekly' ? 'wk' : (tPer === 'monthly' ? 'mo' : 'day')}` : '';
         return `
-          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50">
-            <div class="min-w-0">
+          <div data-habit-row-id="${escapeHtml(h.id)}" class="flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50">
+            <button type="button" data-drag-handle="1" title="Drag to reorder" aria-label="Drag to reorder"
+              class="drag-handle px-1 py-1 text-slate-400 hover:text-slate-700 text-sm leading-none shrink-0">⋮⋮</button>
+            <div class="min-w-0 flex-1">
               <div class="font-semibold text-sm truncate">${escapeHtml(h.title)} ${h.isPrivate ? '🔒' : ''}</div>
               <div class="text-[11px] text-slate-500 truncate">
-                ${escapeHtml(h.frequency)}${getHabitReminderTimes(h).length ? ' • ' + escapeHtml(getHabitReminderTimes(h).join(', ')) : ''}${h.goal ? ' • ' + escapeHtml(h.goal) : ''} • <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>
+                ${escapeHtml(h.frequency)}${targetLabel}${getHabitReminderTimes(h).length ? ' • ' + escapeHtml(getHabitReminderTimes(h).join(', ')) : ''}${h.goal ? ' • ' + escapeHtml(h.goal) : ''} • <span class="text-emerald-700 font-semibold">${mCounts.done + mCounts.retro}✓</span> <span class="text-rose-600 font-semibold">${mCounts.missed}✕</span>
               </div>
             </div>
             <div class="flex gap-1.5 shrink-0 text-xs">
@@ -2374,7 +2895,7 @@
           const name = getProfileName(prof);
           const pubHabits = Array.isArray(prof?.habits) ? prof.habits : [];
           const best = Math.max(0, ...pubHabits.map(getEffectiveHabitStreak));
-          const activeToday = pubHabits.some((h) => h.lastCompleted === todayKey) ||
+          const activeToday = pubHabits.some((h) => isDayFull(h, todayKey)) ||
             feedPosts.some((p) => getPostUid(p) === uid && toDateKey(new Date(getPostTimeMs(p))) === todayKey);
           const nudged = Date.now() - (nudgeCooldowns.get(uid) || 0) < 3600000;
           return `
@@ -2483,7 +3004,7 @@
         return true;
       });
 
-      const mayHaveMore = feedLimit < FEED_MAX_LIMIT && (rawMsCount >= feedLimit || (!legacyExhausted && rawLegacyCount >= feedLimit));
+      const mayHaveMore = feedLimit < FEED_MAX_LIMIT && (rawMsCount >= feedLimit || rawLegacyCount >= feedLimit);
       loadMoreBtn.classList.toggle('hidden', !currentUser || !mayHaveMore);
 
       if (!filtered.length) {
@@ -2639,6 +3160,9 @@
       renderJournalView();
       renderFriendsModal();
       renderFeed();
+      if (viewingFriendUid && !document.getElementById('modal-friend-profile').classList.contains('hidden')) {
+        if (allProfiles.has(viewingFriendUid)) openFriendProfileModal(viewingFriendUid);
+      }
     }
 
     // Export Helpers
@@ -2697,7 +3221,7 @@
         return;
       }
 
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.9//EN'];
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SidebySide//v2.10//EN'];
       const base = new Date();
       for (const h of habits) {
         const slots = getHabitReminderTimes(h);
@@ -2735,6 +3259,7 @@
         displayName: getProfileName(currentProfile),
         xp: currentProfile.xp || 0,
         freezeTokens: currentProfile.freezeTokens || 0,
+        habitOrderMode: currentProfile.habitOrderMode || 'time',
         publicHabits: currentProfile.habits || [],
         privateHabits: privateHabits || [],
         journalEntries: journalEntries || []
@@ -2778,12 +3303,17 @@
         if (typeof data.xp === 'number' && data.xp > (currentProfile.xp || 0)) {
           currentProfile.xp = Math.min(data.xp, (currentProfile.xp || 0) + 1000);
         }
+        if (data.habitOrderMode === 'manual' || data.habitOrderMode === 'time') {
+          currentProfile.habitOrderMode = data.habitOrderMode;
+        }
 
         renderAll();
         await persistPublicProfile({
           displayName: getProfileName(currentProfile),
           name: getProfileName(currentProfile),
           habits: currentProfile.habits,
+          habitOrderMode: currentProfile.habitOrderMode || 'time',
+          schemaVersion: CURRENT_SCHEMA_VERSION,
           xp: currentProfile.xp || 0
         });
         await persistPrivateHabits();
@@ -2847,8 +3377,8 @@
         document.getElementById('modal-timer').classList.add('hidden');
         if (finished) {
           const found = findMyHabit(finished.id, finished.isPrivate);
-          if (found && found.habit.lastCompleted !== toDateKey()) {
-            toggleHabit(finished.id, finished.isPrivate);
+          if (found && !isDayFull(found.habit, toDateKey())) {
+            toggleHabit(finished.id, finished.isPrivate, 1);
           }
           showToast(`⏱ Focus session complete for "${finished.title}"!`);
         }
@@ -2903,11 +3433,35 @@
       document.getElementById('btn-toggle-habit-form').textContent = open ? 'Close Form' : '+ New Habit';
     }
 
+    function syncTargetUnitLabel(freqValue) {
+      const period = deriveTargetPeriod(freqValue);
+      const unitEl = document.getElementById('habit-target-unit');
+      if (!unitEl) return;
+      if (period === 'weekly') unitEl.textContent = 'times per week';
+      else if (period === 'monthly') unitEl.textContent = 'times per month';
+      else unitEl.textContent = 'times per day';
+    }
+
+    function autoSyncHabitTargetCount() {
+      if (targetCountManuallyEdited) return;
+      const freq = document.getElementById('habit-frequency').value;
+      const period = deriveTargetPeriod(freq);
+      const input = document.getElementById('habit-target-count');
+      if (!input) return;
+      if (period === 'daily' && selectedTimeSlots.length >= 2) {
+        input.value = String(Math.min(31, selectedTimeSlots.length));
+      } else if (period === 'weekly' && selectedWeeklyDays.size >= 1) {
+        input.value = String(Math.min(7, selectedWeeklyDays.size));
+      }
+    }
+
     function syncFrequencySubPickers(freqValue) {
       const f = String(freqValue || 'Daily');
       document.getElementById('weekly-days-picker').classList.toggle('hidden', f !== 'Weekly' && f !== 'Biweekly');
       document.getElementById('monthly-day-picker').classList.toggle('hidden', f !== 'Monthly');
       document.getElementById('yearly-date-picker').classList.toggle('hidden', f !== 'Yearly');
+      syncTargetUnitLabel(f);
+      autoSyncHabitTargetCount();
     }
 
     function renderTimeSlotChips() {
@@ -2915,6 +3469,7 @@
       if (!selectedTimeSlots.length) {
         box.classList.add('hidden');
         box.innerHTML = '';
+        autoSyncHabitTargetCount();
         return;
       }
       box.classList.remove('hidden');
@@ -2924,14 +3479,17 @@
           <button type="button" data-remove-time="${escapeHtml(slot)}" class="text-indigo-500 hover:text-rose-600 font-bold cursor-pointer">×</button>
         </span>
       `).join('');
+      autoSyncHabitTargetCount();
     }
 
     function resetHabitForm(collapse = true) {
       editingHabit = null;
       pendingDeleteHabitId = null;
+      targetCountManuallyEdited = false;
       selectedWeeklyDays.clear();
       selectedTimeSlots = [];
       document.getElementById('habit-form').reset();
+      document.getElementById('habit-target-count').value = '1';
       document.getElementById('habit-form-heading').textContent = 'Add or Edit Habit';
       document.getElementById('btn-cancel-edit').classList.add('hidden');
       document.getElementById('habit-duo').disabled = false;
@@ -3095,9 +3653,15 @@
         return;
       }
 
+      const todayDec = e.target.closest('[data-cal-today-dec]');
+      if (todayDec) {
+        await toggleHabit(todayDec.dataset.calTodayDec, todayDec.dataset.calTodayPriv === '1', -1);
+        return;
+      }
+
       const todayToggle = e.target.closest('[data-cal-today-toggle]');
       if (todayToggle) {
-        await toggleHabit(todayToggle.dataset.calTodayToggle, todayToggle.dataset.calTodayPriv === '1');
+        await toggleHabit(todayToggle.dataset.calTodayToggle, todayToggle.dataset.calTodayPriv === '1', 1);
         return;
       }
 
@@ -3159,8 +3723,114 @@
       if (timerBtn) return openTimerModal(timerBtn.dataset.timerId, timerBtn.dataset.timerPriv === '1');
       const missBtn = e.target.closest('[data-miss-id]');
       if (missBtn) return toggleMissedToday(missBtn.dataset.missId, missBtn.dataset.missPriv === '1');
+      const decBtn = e.target.closest('[data-dec-id]');
+      if (decBtn) return toggleHabit(decBtn.dataset.decId, decBtn.dataset.decPriv === '1', -1);
       const toggleBtn = e.target.closest('[data-toggle-id]');
-      if (toggleBtn) return toggleHabit(toggleBtn.dataset.toggleId, toggleBtn.dataset.togglePriv === '1');
+      if (toggleBtn) return toggleHabit(toggleBtn.dataset.toggleId, toggleBtn.dataset.togglePriv === '1', 1);
+    });
+
+    async function applySortOrderFromDom(containerEl) {
+      const orderedIds = Array.from(containerEl.querySelectorAll('[data-habit-row-id]')).map((el) => el.dataset.habitRowId);
+      if (!orderedIds.length) return;
+
+      const orderMap = new Map();
+      orderedIds.forEach((id, idx) => orderMap.set(String(id), idx));
+
+      let nextIdx = orderedIds.length;
+      for (const h of getAllMyHabits()) {
+        if (!orderMap.has(String(h.id))) {
+          orderMap.set(String(h.id), nextIdx++);
+        }
+      }
+
+      (currentProfile.habits || []).forEach((h, i) => { h.sortOrder = orderMap.get(String(h.id)) ?? (nextIdx + i); });
+      (privateHabits || []).forEach((h, i) => { h.sortOrder = orderMap.get(String(h.id)) ?? (nextIdx + i); });
+      currentProfile.habitOrderMode = 'manual';
+
+      renderAll();
+      await persistPublicProfile({
+        habits: currentProfile.habits || [],
+        habitOrderMode: 'manual'
+      });
+      if (privateHabits.length) await persistPrivateHabits();
+      showToast('Habit sequence saved.');
+    }
+
+    async function resetHabitSortToTime() {
+      currentProfile.habitOrderMode = 'time';
+      const chrono = [...getAllMyHabits()].sort(compareHabitsChronologically);
+      const map = new Map();
+      chrono.forEach((h, i) => map.set(String(h.id), i));
+      (currentProfile.habits || []).forEach((h, i) => { h.sortOrder = map.get(String(h.id)) ?? i; });
+      (privateHabits || []).forEach((h, i) => { h.sortOrder = map.get(String(h.id)) ?? i; });
+
+      renderAll();
+      await persistPublicProfile({
+        habits: currentProfile.habits || [],
+        habitOrderMode: 'time'
+      });
+      if (privateHabits.length) await persistPrivateHabits();
+      showToast('Sorted in chronological order.');
+    }
+
+    function attachPointerReorder(containerEl) {
+      let dragRow = null;
+      let overRow = null;
+      let initialOrderSig = '';
+
+      containerEl.addEventListener('pointerdown', (e) => {
+        const handle = e.target.closest('[data-drag-handle]');
+        if (!handle) return;
+        const row = handle.closest('[data-habit-row-id]');
+        if (!row) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragRow = row;
+        initialOrderSig = Array.from(containerEl.querySelectorAll('[data-habit-row-id]'))
+          .map((el) => el.dataset.habitRowId)
+          .join(',');
+        dragRow.classList.add('dragging-row');
+        handle.setPointerCapture?.(e.pointerId);
+      });
+
+      containerEl.addEventListener('pointermove', (e) => {
+        if (!dragRow) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const target = el ? el.closest('[data-habit-row-id]') : null;
+        if (overRow && overRow !== target) overRow.classList.remove('drag-over-row');
+        if (target && target !== dragRow && target.parentElement === containerEl) {
+          overRow = target;
+          overRow.classList.add('drag-over-row');
+          const rect = target.getBoundingClientRect();
+          const insertAfter = e.clientY > rect.top + rect.height / 2;
+          containerEl.insertBefore(dragRow, insertAfter ? target.nextSibling : target);
+        }
+      });
+
+      const finishDrag = async () => {
+        if (!dragRow) return;
+        dragRow.classList.remove('dragging-row');
+        if (overRow) overRow.classList.remove('drag-over-row');
+        dragRow = null;
+        overRow = null;
+        const finalOrderSig = Array.from(containerEl.querySelectorAll('[data-habit-row-id]'))
+          .map((el) => el.dataset.habitRowId)
+          .join(',');
+        if (finalOrderSig !== initialOrderSig) {
+          await applySortOrderFromDom(containerEl);
+        }
+      };
+
+      containerEl.addEventListener('pointerup', finishDrag);
+      containerEl.addEventListener('pointercancel', finishDrag);
+    }
+
+    attachPointerReorder(document.getElementById('today-habits-list'));
+    attachPointerReorder(document.getElementById('manage-habits-list'));
+    document.getElementById('btn-sort-time-today').addEventListener('click', resetHabitSortToTime);
+    document.getElementById('btn-sort-time-manage').addEventListener('click', resetHabitSortToTime);
+    document.getElementById('habit-target-count').addEventListener('input', () => {
+      targetCountManuallyEdited = true;
     });
 
     document.getElementById('habits-calendar-mount').addEventListener('click', handleCalendarClick);
@@ -3207,6 +3877,7 @@
       const day = Number(btn.dataset.wday);
       selectedWeeklyDays.has(day) ? selectedWeeklyDays.delete(day) : selectedWeeklyDays.add(day);
       syncWeeklyDayPills();
+      autoSyncHabitTargetCount();
     });
 
     document.getElementById('btn-time-dropdown').addEventListener('click', () => {
@@ -3266,6 +3937,10 @@
 
       const reminderTimes = [...new Set([...selectedTimeSlots, ...(typedTime ? [typedTime] : [])])].sort();
       const reminderTime = reminderTimes[0] || '';
+      const targetPeriod = deriveTargetPeriod(frequency);
+      const rawTargetVal = Math.floor(Number(document.getElementById('habit-target-count').value) || 1);
+      const autoDaily = (!targetCountManuallyEdited && targetPeriod === 'daily' && reminderTimes.length >= 2) ? reminderTimes.length : rawTargetVal;
+      const targetCount = Math.min(31, Math.max(1, autoDaily));
 
       let previousDuoUid = '';
       let pubChanged = false;
@@ -3278,6 +3953,7 @@
           previousDuoUid = existing.duoPartnerUid || '';
           const updated = {
             ...existing, title, goal, frequency, reminderTime, reminderTimes,
+            targetPeriod, targetCount, schemaVersion: CURRENT_SCHEMA_VERSION,
             duoPartnerUid, isPrivate, weeklyDays, monthlyDay, yearlyMonth, yearlyDay
           };
           if (editingHabit.isPrivate === isPrivate) {
@@ -3292,16 +3968,36 @@
           }
         }
       } else {
-        const newHabit = {
+        const allExisting = getAllMyHabits();
+        const draftNew = {
           id: generateId(),
           title, goal, frequency, reminderTime, reminderTimes, duoPartnerUid, isPrivate,
           weeklyDays, monthlyDay, yearlyMonth, yearlyDay,
+          targetPeriod, targetCount,
+          completionCounts: {},
+          sortOrder: allExisting.length,
+          schemaVersion: CURRENT_SCHEMA_VERSION,
           streak: 0, lastCompleted: null,
           completedDates: [], retroDates: [], missedDates: [],
           createdAtDate: toDateKey()
         };
-        (isPrivate ? privateHabits : currentProfile.habits).push(newHabit);
-        calHabitId = newHabit.id;
+        // Place new habit in chronological position even when manual mode is active
+        const withNewChrono = [...allExisting, draftNew].sort(compareHabitsChronologically);
+        const chronoPos = withNewChrono.findIndex((x) => x.id === draftNew.id);
+        draftNew.sortOrder = chronoPos >= 0 ? chronoPos - 0.5 : allExisting.length;
+        (isPrivate ? privateHabits : currentProfile.habits).push(draftNew);
+        const reindexed = getAllMyHabits();
+        const reMap = new Map();
+        reindexed.forEach((h, i) => reMap.set(String(h.id), i));
+        (currentProfile.habits || []).forEach((h, i) => {
+          const nextOrd = reMap.get(String(h.id)) ?? i;
+          if (h.sortOrder !== nextOrd) { h.sortOrder = nextOrd; pubChanged = true; }
+        });
+        (privateHabits || []).forEach((h, i) => {
+          const nextOrd = reMap.get(String(h.id)) ?? i;
+          if (h.sortOrder !== nextOrd) { h.sortOrder = nextOrd; privChanged = true; }
+        });
+        calHabitId = draftNew.id;
         if (isPrivate) privChanged = true;
         else pubChanged = true;
       }
@@ -3373,6 +4069,8 @@
         document.getElementById('habit-monthly-day').value = target.monthlyDay || 1;
         document.getElementById('habit-yearly-month').value = target.yearlyMonth || 1;
         document.getElementById('habit-yearly-day').value = target.yearlyDay || 1;
+        targetCountManuallyEdited = true;
+        document.getElementById('habit-target-count').value = String(Math.max(1, Number(target.targetCount) || 1));
         document.getElementById('habit-private').checked = isPriv;
         document.getElementById('habit-duo').disabled = isPriv;
         document.getElementById('habit-duo').value = isPriv ? '' : (target.duoPartnerUid || '');
@@ -3555,10 +4253,10 @@
       document.getElementById('checkin-note').value = '';
       const autoCheck = document.getElementById('checkin-auto-complete')?.checked;
       const todayKey = toDateKey();
-      const alreadyDone = targetHabit.lastCompleted === todayKey || (Array.isArray(targetHabit.completedDates) && targetHabit.completedDates.includes(todayKey));
+      const alreadyDone = isDayFull(targetHabit, todayKey);
       if (autoCheck && !alreadyDone) {
-        await toggleHabit(targetHabit.id, false);
-        showToast('Check-in posted & habit checked off!');
+        await toggleHabit(targetHabit.id, false, 1);
+        showToast('Check-in posted & habit progress logged!');
       } else {
         showToast('Check-in posted!');
       }
@@ -3720,6 +4418,11 @@
         yearlyDay: src.yearlyDay || null,
         reminderTime: copiedTimes[0] || '',
         reminderTimes: copiedTimes,
+        targetPeriod: deriveTargetPeriod(src.frequency || 'Daily'),
+        targetCount: inferDefaultTargetCount(src, deriveTargetPeriod(src.frequency || 'Daily')),
+        completionCounts: {},
+        sortOrder: getAllMyHabits().length,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
         duoPartnerUid: '',
         isPrivate: false,
         streak: 0,
@@ -3909,6 +4612,11 @@
             weeklyDays: Array.isArray(invite.weeklyDays) ? invite.weeklyDays : [],
             reminderTime: '',
             reminderTimes: [],
+            targetPeriod: deriveTargetPeriod(invite.frequency || 'Daily'),
+            targetCount: Array.isArray(invite.weeklyDays) && invite.weeklyDays.length >= 2 ? invite.weeklyDays.length : 1,
+            completionCounts: {},
+            sortOrder: getAllMyHabits().length,
+            schemaVersion: CURRENT_SCHEMA_VERSION,
             duoPartnerUid: invite.fromUid,
             isPrivate: false,
             streak: 0,
@@ -4220,6 +4928,7 @@
       if (unsubPrivateAccount) { unsubPrivateAccount(); unsubPrivateAccount = null; }
       if (unsubPrivateHabits) { unsubPrivateHabits(); unsubPrivateHabits = null; }
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
+      if (unsubFeedLegacy) { unsubFeedLegacy(); unsubFeedLegacy = null; }
       if (unsubJournal) { unsubJournal(); unsubJournal = null; }
       allProfiles.clear();
       liveMsPosts.clear();
@@ -4227,7 +4936,6 @@
       reactingPostIds.clear();
       locallyRemovedFriends.clear();
       missingFriendUids.clear();
-      legacyExhausted = false;
       rawMsCount = 0;
       rawLegacyCount = 0;
       hasLiveProfileSnapshot = false;
@@ -4248,7 +4956,7 @@
         if (res.status === 'fulfilled') {
           if (res.value.exists()) {
             const d = res.value;
-            allProfiles.set(d.id, { ...d.data(), uid: d.id });
+            allProfiles.set(d.id, normalizeProfileRecord(d.data(), d.id));
             changed = true;
           } else {
             missingFriendUids.add(fid);
@@ -4267,11 +4975,24 @@
       document.getElementById('modal-timer').classList.add('hidden');
       try {
         const rawProf = JSON.parse(localStorage.getItem(LOCAL_PROFILE_KEY) || 'null') || defaultProfile();
-        rawProf.habits = normalizeHabitList(rawProf.habits, false).items;
-        currentProfile = rawProf;
-        privateHabits = normalizeHabitList(JSON.parse(localStorage.getItem(LOCAL_PRIVATE_KEY) || '[]'), true).items;
+        const normPub = normalizeHabitList(rawProf.habits, false);
+        const normPriv = normalizeHabitList(JSON.parse(localStorage.getItem(LOCAL_PRIVATE_KEY) || '[]'), true);
+        currentProfile = {
+          ...defaultProfile(),
+          ...rawProf,
+          habits: normPub.items,
+          habitOrderMode: rawProf.habitOrderMode || 'time',
+          schemaVersion: CURRENT_SCHEMA_VERSION
+        };
+        privateHabits = normPriv.items;
         journalEntries = JSON.parse(localStorage.getItem(LOCAL_JOURNAL_KEY) || '[]');
-        feedPosts = JSON.parse(localStorage.getItem(LOCAL_FEED_KEY) || '[]');
+        feedPosts = (JSON.parse(localStorage.getItem(LOCAL_FEED_KEY) || '[]') || []).map((p) => normalizeFeedPost(p, p.id));
+        if (normPub.migrated || (rawProf.schemaVersion || 0) < CURRENT_SCHEMA_VERSION) {
+          localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(currentProfile));
+        }
+        if (normPriv.migrated) {
+          localStorage.setItem(LOCAL_PRIVATE_KEY, JSON.stringify(privateHabits));
+        }
       } catch {
         currentProfile = defaultProfile();
         privateHabits = [];
@@ -4295,38 +5016,35 @@
       }
     }
 
-    async function backfillLegacyPostsOnce(seq) {
-      if (legacyExhausted) return;
-      try {
-        const qLegacy = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'), limit(feedLimit));
-        const snap = await getDocs(qLegacy);
-        if (seq !== authSessionSeq || !currentUser) return;
-        rawLegacyCount = snap.size;
-        if (snap.size < feedLimit) legacyExhausted = true;
-        legacyBackfillPosts.clear();
-        snap.docs.forEach((d) => legacyBackfillPosts.set(d.id, { ...d.data(), id: d.id }));
-        rebuildMergedFeed();
-      } catch {}
-    }
-
     function subscribeFeed(seq = authSessionSeq) {
       if (unsubFeedMs) { unsubFeedMs(); unsubFeedMs = null; }
+      if (unsubFeedLegacy) { unsubFeedLegacy(); unsubFeedLegacy = null; }
       liveMsPosts.clear();
+      legacyBackfillPosts.clear();
       rawMsCount = 0;
+      rawLegacyCount = 0;
 
-      // Single live listener on modern createdAtMs posts + one-time legacy backfill
+      // Live listener 1: Modern posts with createdAtMs
       const qMs = query(collection(db, 'checkins'), orderBy('createdAtMs', 'desc'), limit(feedLimit));
       unsubFeedMs = onSnapshot(qMs, (snap) => {
         if (seq !== authSessionSeq || !currentUser) return;
         rawMsCount = snap.size;
         liveMsPosts.clear();
-        snap.docs.forEach((d) => liveMsPosts.set(d.id, { ...d.data(), id: d.id }));
+        snap.docs.forEach((d) => liveMsPosts.set(d.id, normalizeFeedPost(d.data(), d.id)));
         rebuildMergedFeed();
       }, (err) => {
         if (seq === authSessionSeq) showToast('Could not load feed: ' + err.message);
       });
 
-      backfillLegacyPostsOnce(seq);
+      // Live listener 2: Previous posts with createdAt Timestamp (real-time reactions & comments)
+      const qLegacy = query(collection(db, 'checkins'), orderBy('createdAt', 'desc'), limit(feedLimit));
+      unsubFeedLegacy = onSnapshot(qLegacy, (snap) => {
+        if (seq !== authSessionSeq || !currentUser) return;
+        rawLegacyCount = snap.size;
+        legacyBackfillPosts.clear();
+        snap.docs.forEach((d) => legacyBackfillPosts.set(d.id, normalizeFeedPost(d.data(), d.id)));
+        rebuildMergedFeed();
+      }, () => {});
     }
 
     function startRealtimeListeners(uid, seq) {
@@ -4338,19 +5056,27 @@
         if (snap.exists()) {
           hasLiveProfileSnapshot = true;
           const mine = { ...snap.data(), uid };
-          allProfiles.set(uid, mine);
           const normMine = normalizeHabitList(mine.habits, false);
-          currentProfile = {
+          const normalizedProfile = {
             ...defaultProfile(),
             ...mine,
             uid,
             displayName: getProfileName(mine, getProfileName(currentProfile)),
             name: getProfileName(mine, getProfileName(currentProfile)),
-            habits: normMine.items
+            habits: normMine.items,
+            habitOrderMode: mine.habitOrderMode || 'time',
+            schemaVersion: CURRENT_SCHEMA_VERSION
           };
-          if (normMine.migrated && !hasMigratedPublicIds) {
+          allProfiles.set(uid, normalizedProfile);
+          currentProfile = normalizedProfile;
+          const needsSchemaWrite = normMine.migrated || (mine.schemaVersion || 0) < CURRENT_SCHEMA_VERSION || !mine.habitOrderMode;
+          if (needsSchemaWrite && !hasMigratedPublicIds) {
             hasMigratedPublicIds = true;
-            setDoc(doc(db, 'profiles', uid), { habits: normMine.items }, { merge: true }).catch(() => {});
+            setDoc(doc(db, 'profiles', uid), {
+              habits: normMine.items,
+              habitOrderMode: normalizedProfile.habitOrderMode,
+              schemaVersion: CURRENT_SCHEMA_VERSION
+            }, { merge: true }).catch(() => {});
           }
           saveUserSnapshotCache();
           hydrateMissingFriendProfiles(currentProfile.friends, seq);
@@ -4367,7 +5093,7 @@
         const freshFriendIds = new Set();
         snap.docs.forEach((d) => {
           freshFriendIds.add(d.id);
-          allProfiles.set(d.id, { ...d.data(), uid: d.id });
+          allProfiles.set(d.id, normalizeProfileRecord(d.data(), d.id));
         });
         // Remove stale entries no longer in either mutual list or currentProfile.friends
         const myFriendSet = new Set(currentProfile.friends || []);
@@ -4533,9 +5259,11 @@
           const hasPushFlag = knownTokens.length > 0;
           const remindersFlag = Boolean(hasPushFlag && hasAnyTimedHabit());
           const pubPatch = {};
-          if (normPub.migrated && !hasMigratedPublicIds) {
+          if ((normPub.migrated || (data.schemaVersion || 0) < CURRENT_SCHEMA_VERSION || !data.habitOrderMode) && !hasMigratedPublicIds) {
             hasMigratedPublicIds = true;
             pubPatch.habits = normPub.items;
+            pubPatch.habitOrderMode = data.habitOrderMode || 'time';
+            pubPatch.schemaVersion = CURRENT_SCHEMA_VERSION;
           }
           if (data.timezone !== deviceTz) {
             currentProfile.timezone = deviceTz;
@@ -4574,6 +5302,8 @@
             xp: 0,
             hasPushToken: false,
             remindersActive: false,
+            habitOrderMode: 'time',
+            schemaVersion: CURRENT_SCHEMA_VERSION,
             timezone: deviceTz
           };
           currentProfile = { ...defaultProfile(), ...newPublicProfile };
@@ -4601,9 +5331,34 @@
       }
     });
 
+    pruneStaleVersionCaches();
     if ('serviceWorker' in navigator) {
+      const hadSwController = Boolean(navigator.serviceWorker.controller);
+      let reloadingForSw = false;
+      const triggerUpdateReload = () => {
+        if (reloadingForSw) return;
+        reloadingForSw = true;
+        window.location.reload();
+      };
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadSwController) triggerUpdateReload();
+      });
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'SW_UPDATED' && hadSwController) {
+          triggerUpdateReload();
+        }
+      });
+
       navigator.serviceWorker.register('./sw.js')
-        .then((reg) => { swRegistration = reg; })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          });
+          setInterval(() => reg.update().catch(() => {}), 300000);
+        })
         .catch(() => {});
     }
     initMessaging();

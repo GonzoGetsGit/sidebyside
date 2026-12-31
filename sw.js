@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidebyside-v17';
+const CACHE_NAME = 'sidebyside-v18';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,7 +19,15 @@ const LIVE_API_HOSTS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        APP_SHELL.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
   );
 });
 
@@ -28,6 +36,14 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((clients) => {
+        clients.forEach((client) => {
+          try {
+            client.postMessage({ type: 'SW_UPDATED', cacheName: CACHE_NAME });
+          } catch {}
+        });
+      })
   );
 });
 
@@ -85,7 +101,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(new Request(req, { cache: 'no-cache' }))
         .then((res) => {
           if (res && res.ok) {
             const copyIndex = res.clone();
